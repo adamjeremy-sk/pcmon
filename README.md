@@ -74,6 +74,25 @@ pcmon-sensors                     # once installed
 
 Prints every sensor it found as JSON. If something is missing from the window, check here first. Each fan has an `"id"`, the key its name is saved under (see below).
 
+### Share your machine for testing
+
+pcmon's tests run on fake machines made from capture files. A capture is one plain-text file holding the sensor files pcmon reads on a machine; sending yours lets pcmon be tested on your hardware. No root needed:
+
+```
+pcmon-sensors --capture my-pc.txt
+```
+
+It holds only what pcmon reads: the CPU model name and overall CPU time counters; memory and swap sizes, swap devices or files, swappiness; hwmon chip names, temperatures with their labels and limits, fan speeds and labels; each GPU's PCI vendor, ids and slot, driver, VRAM and load; thermal zone types and temperatures; and, for each GPU, the line `lspci -mm` prints (when lspci is installed) and, with an NVIDIA card, what `nvidia-smi` reports. The only text that could be personal is the path of a swap file. It is plain text, so read it before you send it, by mail or attached to an issue. A file that exists but cannot be read is recorded as such.
+
+To look at someone's capture:
+
+```
+pcmon-sensors --load my-pc.txt /tmp/my-pc   # makes the folder (it must be empty or new)
+pcmon-sensors /tmp/my-pc                    # what pcmon finds on that machine
+```
+
+A capture put in `tests/machines/` becomes a test machine: `ctest` loads every file there and checks that it reads the same after another capture and load; assertions about what pcmon must find on it go in `tests/test_machines.c`. The format is described in `src/core/capture.h` and `ARCHITECTURE.md`.
+
 ## Options
 
 - `--interval SECONDS`: time between updates, 0.1 to 3600 (default 1). Smaller values are raised to 0.1. A value that is not a number, or is above 3600, is refused with an error.
