@@ -40,6 +40,19 @@ if(PCMON_INSTALL)
     install(TARGETS pcmon-sensors RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
     if(PCMON_BUILD_UI)
         install(TARGETS pcmon RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+        # pcmon looks for the helper at <its own folder>/../libexec/pcmon (src/ui/privileged.c).
+        install(TARGETS pcmon-swap-helper RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/pcmon)
+        # The polkit action names the helper by its installed path. polkit reads only
+        # /usr/share/polkit-1/actions; under another prefix pkexec shows its generic prompt.
+        set(PCMON_HELPER_INSTALL_PATH
+            "${CMAKE_INSTALL_FULL_LIBEXECDIR}/pcmon/pcmon-swap-helper")
+        string(REPLACE "&" "&amp;" PCMON_HELPER_INSTALL_PATH "${PCMON_HELPER_INSTALL_PATH}")
+        string(REPLACE "<" "&lt;" PCMON_HELPER_INSTALL_PATH "${PCMON_HELPER_INSTALL_PATH}")
+        string(REPLACE ">" "&gt;" PCMON_HELPER_INSTALL_PATH "${PCMON_HELPER_INSTALL_PATH}")
+        configure_file(data/io.github.adamjeremy_sk.Pcmon.policy.in
+                       io.github.adamjeremy_sk.Pcmon.policy @ONLY)
+        install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.adamjeremy_sk.Pcmon.policy
+                DESTINATION ${CMAKE_INSTALL_DATADIR}/polkit-1/actions)
         install(FILES data/io.github.adamjeremy_sk.Pcmon.desktop
                 DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
         install(FILES data/pcmon.svg

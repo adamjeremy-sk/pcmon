@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- Copyright (C) 2026 Adam Hainstock (@adamjeremy-sk) -->
+<!-- polkit action for pcmon-swap-helper; CMake fills in the helper's installed path. -->
+<policyconfig>
+  <vendor>pcmon</vendor>
+  <icon_name>pcmon</icon_name>
+  <action id="io.github.adamjeremy_sk.Pcmon.manage-swap">
+    <description>Change swap settings (move swap to RAM, set swappiness)</description>
+    <message>Authentication is required to change swap settings</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">@PCMON_HELPER_INSTALL_PATH@</annotate>
+  </action>
+</policyconfig>

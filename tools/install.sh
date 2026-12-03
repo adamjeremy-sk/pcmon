@@ -41,6 +41,8 @@ source_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 installed_files=(
   "$prefix/bin/pcmon"
   "$prefix/bin/pcmon-sensors"
+  "$prefix/libexec/pcmon/pcmon-swap-helper"
+  "$prefix/share/polkit-1/actions/io.github.adamjeremy_sk.Pcmon.policy"
   "$prefix/share/applications/io.github.adamjeremy_sk.Pcmon.desktop"
   "$prefix/share/icons/hicolor/scalable/apps/pcmon.svg"
   "$prefix/share/icons/hicolor/512x512/apps/pcmon.png"
@@ -82,9 +84,16 @@ refresh_caches() {
 
 if [ "$uninstall" -eq 1 ]; then
   as_installer rm -f "${installed_files[@]}"
+  if [ -d "$prefix/libexec/pcmon" ]; then
+    as_installer rmdir "$prefix/libexec/pcmon" 2>/dev/null || true # only when empty
+  fi
   refresh_caches
   printf 'Removed pcmon from %s\n' "$prefix"
   printf 'Your settings in ~/.config/pcmon were kept.\n'
+  if [ -e /etc/sysctl.d/99-pcmon-swappiness.conf ]; then
+    printf 'So was /etc/sysctl.d/99-pcmon-swappiness.conf (swappiness kept after restart);\n'
+    printf 'remove it with sudo rm to go back to the default at the next boot.\n'
+  fi
   exit 0
 fi
 
@@ -142,6 +151,14 @@ fi
 refresh_caches
 
 printf '\nInstalled pcmon to %s\n' "$prefix"
+if ! command -v pkexec >/dev/null 2>&1; then
+  printf 'Note: pkexec was not found, so "Move swap to RAM" and Swappiness stay disabled.\n'
+  printf '      Install it (sudo apt install pkexec) to use them.\n'
+fi
+if [ "$prefix" != /usr ]; then
+  printf 'Note: polkit reads actions only from /usr/share/polkit-1/actions, so swap changes\n'
+  printf '      ask with the generic pkexec password prompt (see "Swap" in README.md).\n'
+fi
 case ":$PATH:" in
   *":$prefix/bin:"*) ;;
   *) printf 'Note: %s/bin is not on your PATH; log out and in again, or add it.\n' "$prefix" ;;

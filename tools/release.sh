@@ -29,8 +29,16 @@ cmake --build "$build_dir" -j "$(nproc)"
 ctest --test-dir "$build_dir" --output-on-failure --no-tests=error
 cmake --install "$build_dir" --prefix "$stage" --strip
 
-if [ ! -x "$stage/bin/pcmon" ]; then
-  printf 'bin/pcmon was not built, so there is nothing to release.\n' >&2
+# The window and its root helper, then the helper's polkit policy (tools/bundle_install.sh
+# writes the helper's path into it for the prefix it installs to).
+for f in bin/pcmon libexec/pcmon/pcmon-swap-helper; do
+  if [ ! -x "$stage/$f" ]; then
+    printf '%s was not built, so there is nothing to release.\n' "$f" >&2
+    exit 1
+  fi
+done
+if [ ! -s "$stage/share/polkit-1/actions/io.github.adamjeremy_sk.Pcmon.policy" ]; then
+  printf 'The polkit policy was not installed, so there is nothing to release.\n' >&2
   exit 1
 fi
 
