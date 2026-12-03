@@ -246,10 +246,8 @@ GtkWidget *pc_window_new(GtkApplication *app, PcSensors *sensors, double interva
 
     g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", &w->system_dark,
                  NULL);
-    char *legacy = pc_settings_legacy_path();
     w->settings_path = pc_settings_default_path();
-    w->settings = pc_settings_load(w->settings_path, legacy);
-    g_free(legacy);
+    w->settings = pc_settings_load(w->settings_path);
     w->applied_dark = w->system_dark;
     apply_theme_now(w); // before the window is shown, so there is no flash of the wrong theme
     w->gpu_sections =
