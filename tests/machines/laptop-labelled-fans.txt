@@ -1,0 +1,125 @@
+pcmon-capture 1
+# SYNTHETIC: written by hand for pcmon's tests, not captured from a real machine. The
+# values are plausible for the machine described, not measured. Format: src/core/capture.h.
+#
+# A Dell laptop with an Intel Core i7-11800H: coretemp ("Package id 0"), the Intel integrated
+# GPU at 0000:00:02.0 (i915, no hwmon, no VRAM), dell_smm with the labelled fans
+# "Processor Fan" and "Video Fan" (the second one stopped), an ACPI thermal zone (acpitz,
+# also seen as a hwmon chip), and no swap.
+# /proc: stat keeps only its "cpu " line, cpuinfo only its first "model name" line
+file proc/stat
+|cpu  412337 2210 118420 6630415 9821 0 4410 0 0 0
+file proc/cpuinfo
+|model name	: 11th Gen Intel(R) Core(TM) i7-11800H @ 2.30GHz
+file proc/meminfo
+|MemTotal:       15992348 kB
+|MemFree:         6020112 kB
+|MemAvailable:   10893456 kB
+|Buffers:          281540 kB
+|Cached:          4884120 kB
+|SwapCached:            0 kB
+|Active:          3958316 kB
+|Inactive:        5017264 kB
+|SwapTotal:             0 kB
+|SwapFree:              0 kB
+|Dirty:              1288 kB
+|Shmem:            701392 kB
+file proc/swaps
+|Filename				Type		Size		Used		Priority
+file proc/sys/vm/swappiness
+|60
+# hwmon chips
+link sys/class/hwmon/hwmon0 ../../devices/virtual/thermal/thermal_zone0/hwmon0
+file sys/devices/virtual/thermal/thermal_zone0/hwmon0/name
+|acpitz
+file sys/devices/virtual/thermal/thermal_zone0/hwmon0/temp1_input
+|47000
+file sys/devices/virtual/thermal/thermal_zone0/hwmon0/temp1_crit
+|107000
+link sys/devices/virtual/thermal/thermal_zone0/hwmon0/device ../../thermal_zone0
+link sys/class/hwmon/hwmon2 ../../devices/platform/coretemp.0/hwmon/hwmon2
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/name
+|coretemp
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp1_input
+|54000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp1_label
+|Package id 0
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp1_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp1_max
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp2_input
+|51000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp2_label
+|Core 0
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp2_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp2_max
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp3_input
+|53000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp3_label
+|Core 1
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp3_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp3_max
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp4_input
+|50000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp4_label
+|Core 2
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp4_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp4_max
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp5_input
+|52000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp5_label
+|Core 3
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp5_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon2/temp5_max
+|100000
+link sys/devices/platform/coretemp.0/hwmon/hwmon2/device ../../../coretemp.0
+link sys/class/hwmon/hwmon3 ../../devices/platform/dell_smm_hwmon/hwmon/hwmon3
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/name
+|dell_smm
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/temp1_input
+|54000
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/temp1_label
+|CPU
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/temp2_input
+|38000
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/temp2_label
+|Ambient
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/temp3_input
+|41000
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/temp3_label
+|SODIMM
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/fan1_input
+|2391
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/fan1_label
+|Processor Fan
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/fan2_input
+|0
+file sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/fan2_label
+|Video Fan
+link sys/devices/platform/dell_smm_hwmon/hwmon/hwmon3/device ../../../dell_smm_hwmon
+# GPUs (the cards, not their connectors)
+link sys/class/drm/card0 ../../devices/pci0000:00/0000:00:02.0/drm/card0
+link sys/devices/pci0000:00/0000:00:02.0/drm/card0/device ../../../0000:00:02.0
+file sys/devices/pci0000:00/0000:00:02.0/vendor
+|0x8086
+file sys/devices/pci0000:00/0000:00:02.0/uevent
+|DRIVER=i915
+|PCI_CLASS=30000
+|PCI_ID=8086:9A60
+|PCI_SUBSYS_ID=1028:0A61
+|PCI_SLOT_NAME=0000:00:02.0
+|MODALIAS=pci:v00008086d00009A60sv00001028sd00000A61bc03sc00i00
+# thermal zones
+link sys/class/thermal/thermal_zone0 ../../devices/virtual/thermal/thermal_zone0
+file sys/devices/virtual/thermal/thermal_zone0/type
+|acpitz
+file sys/devices/virtual/thermal/thermal_zone0/temp
+|47000

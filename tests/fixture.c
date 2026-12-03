@@ -7,6 +7,8 @@
 #include <glib/gstdio.h>
 #include <unistd.h>
 
+#include "core/capture.h"
+
 typedef struct {
     const char *path;
     const char *content; // file text, or the link target when is_link
@@ -140,4 +142,23 @@ void pc_fixture_remove(char *root) {
     char *argv[] = {"rm", "-rf", root, NULL};
     g_spawn_sync(NULL, argv, NULL, G_SPAWN_SEARCH_PATH, NULL, NULL, NULL, NULL, NULL, NULL);
     g_free(root);
+}
+
+char *pc_fixture_load(const char *capture_file) {
+    char *root = g_dir_make_tmp("pcmon-capture-XXXXXX", NULL);
+    GError *error = NULL;
+    if (root != NULL && !pc_capture_load(capture_file, root, &error)) {
+        g_printerr("%s\n", error->message);
+        g_error_free(error);
+        pc_fixture_remove(root);
+        return NULL;
+    }
+    return root;
+}
+
+char *pc_fixture_load_machine(const char *name) {
+    char *path = g_build_filename(PCMON_TEST_MACHINES, name, NULL);
+    char *root = pc_fixture_load(path);
+    g_free(path);
+    return root;
 }

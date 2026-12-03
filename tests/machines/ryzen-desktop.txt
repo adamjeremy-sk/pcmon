@@ -1,0 +1,126 @@
+pcmon-capture 1
+# SYNTHETIC: written by hand for pcmon's tests, not captured from a real machine. The
+# values are plausible for the machine described, not measured. Format: src/core/capture.h.
+#
+# An AMD Ryzen 7 5800X desktop: k10temp (Tctl and Tccd1), an AMD Radeon RX 6800 XT (amdgpu:
+# edge, junction and mem temperatures, a fan stopped at idle, VRAM and load; no product_name,
+# as on cards without a FRU EEPROM), an NVMe drive, a Nuvoton chip (nct6775) with five
+# unlabelled fan headers of which two are stopped, no integrated GPU, no thermal zones, and a
+# swap partition.
+# /proc: stat keeps only its "cpu " line, cpuinfo only its first "model name" line
+file proc/stat
+|cpu  2155183 1310 512006 41850223 41212 0 15623 0 0 0
+file proc/cpuinfo
+|model name	: AMD Ryzen 7 5800X 8-Core Processor
+file proc/meminfo
+|MemTotal:       32788828 kB
+|MemFree:         9210448 kB
+|MemAvailable:   22614300 kB
+|Buffers:          412880 kB
+|Cached:         12733220 kB
+|SwapCached:         1024 kB
+|Active:          9183244 kB
+|Inactive:       12304572 kB
+|SwapTotal:       8388604 kB
+|SwapFree:        8381436 kB
+|Dirty:               412 kB
+|Shmem:            512332 kB
+file proc/swaps
+|Filename				Type		Size		Used		Priority
+|/dev/nvme0n1p3                          partition	8388604		7168		-2
+file proc/sys/vm/swappiness
+|60
+# hwmon chips
+link sys/class/hwmon/hwmon0 ../../devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/hwmon0
+file sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/hwmon0/name
+|nvme
+file sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/hwmon0/temp1_input
+|38850
+file sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/hwmon0/temp1_label
+|Composite
+file sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/hwmon0/temp1_crit
+|84850
+file sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/hwmon0/temp1_max
+|81850
+link sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/hwmon0/device ../../nvme0
+link sys/class/hwmon/hwmon1 ../../devices/pci0000:00/0000:00:18.3/hwmon/hwmon1
+file sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon1/name
+|k10temp
+file sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon1/temp1_input
+|48875
+file sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon1/temp1_label
+|Tctl
+file sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon1/temp3_input
+|43750
+file sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon1/temp3_label
+|Tccd1
+link sys/devices/pci0000:00/0000:00:18.3/hwmon/hwmon1/device ../../../0000:00:18.3
+link sys/class/hwmon/hwmon2 ../../devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/name
+|amdgpu
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp1_input
+|42000
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp1_label
+|edge
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp1_crit
+|100000
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp2_input
+|47000
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp2_label
+|junction
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp2_crit
+|110000
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp3_input
+|52000
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp3_label
+|mem
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/temp3_crit
+|105000
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/fan1_input
+|0
+link sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/hwmon/hwmon2/device ../../../0000:0c:00.0
+link sys/class/hwmon/hwmon3 ../../devices/platform/nct6775.656/hwmon/hwmon3
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/name
+|nct6775
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/temp1_input
+|34000
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/temp1_label
+|SYSTIN
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/temp1_max
+|80000
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/temp2_input
+|45500
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/temp2_label
+|CPUTIN
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/temp2_max
+|80000
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/fan1_input
+|1032
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/fan2_input
+|0
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/fan3_input
+|1488
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/fan4_input
+|0
+file sys/devices/platform/nct6775.656/hwmon/hwmon3/fan5_input
+|742
+link sys/devices/platform/nct6775.656/hwmon/hwmon3/device ../../../nct6775.656
+# GPUs (the cards, not their connectors)
+link sys/class/drm/card1 ../../devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/drm/card1
+link sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/drm/card1/device ../../../0000:0c:00.0
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/vendor
+|0x1002
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/uevent
+|DRIVER=amdgpu
+|PCI_CLASS=30000
+|PCI_ID=1002:73BF
+|PCI_SUBSYS_ID=1EAE:6701
+|PCI_SLOT_NAME=0000:0c:00.0
+|MODALIAS=pci:v00001002d000073BFsv00001EAEsd00006701bc03sc00i00
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/mem_info_vram_used
+|1395064832
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/mem_info_vram_total
+|17163091968
+file sys/devices/pci0000:00/0000:00:03.1/0000:0a:00.0/0000:0b:00.0/0000:0c:00.0/gpu_busy_percent
+|3
+# thermal zones
