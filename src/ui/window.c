@@ -34,6 +34,7 @@ typedef struct {
     gboolean system_dark;  // the desktop's own choice, restored when the theme is "System"
     gboolean applied_dark; // what GtkSettings holds now
     guint theme_source;    // pending idle call that applies the theme, or 0
+    guint save_source;     // pending timeout that writes settings.ini, or 0
 } PcWindow;
 
 static void render_cpu(PcWindow *w, const PcCpu *cpu) {
@@ -143,8 +144,9 @@ static void render_fans(PcWindow *w, const PcSnapshot *snap) {
         const char *name = g_hash_table_lookup(w->settings->fan_names, id);
         if (name != NULL || f->value > 0) {
             char *text = pc_format_fan(f);
-            pc_row_update(pc_section_row(w->fans, f->label, name != NULL ? name : f->label), text,
-                          -1, 0, 0);
+            // Keyed by id: two fans can carry the same label.
+            pc_row_update(pc_section_row(w->fans, id, name != NULL ? name : f->label), text, -1, 0,
+                          0);
             g_free(text);
         }
         g_free(id);
@@ -223,11 +225,19 @@ static void apply_window_state(PcWindow *w) {
     gtk_widget_set_opacity(w->window, on ? w->settings->opacity / 100.0 : 1.0);
 }
 
-// Called by the options popover after any control changed.
+static void save_settings_now(gpointer data) {
+    PcWindow *w = data;
+    w->save_source = 0;
+    pc_settings_save(w->settings, w->settings_path);
+}
+
+// Called by the options popover after any control changed. The file is written once the
+// controls have been still for half a second, not for every slider step or typed letter.
 static void on_options_changed(gpointer data) {
     PcWindow *w = data;
     apply_window_state(w);
-    pc_settings_save(w->settings, w->settings_path);
+    g_clear_handle_id(&w->save_source, g_source_remove);
+    w->save_source = g_timeout_add_once(500, save_settings_now, w);
     if (w->last != NULL) {
         render(w, w->last); // show the change now, not at the next update
     }
@@ -243,6 +253,10 @@ static void on_destroy(GtkWidget *widget, gpointer data) {
     PcWindow *w = data;
     if (w->theme_source != 0) {
         g_source_remove(w->theme_source);
+    }
+    if (w->save_source != 0) { // a change is still waiting to be written
+        g_source_remove(w->save_source);
+        save_settings_now(w);
     }
     pc_poller_stop(w->poller); // after this the snapshot callback never runs again
     pc_snapshot_free(w->last);
@@ -269,10 +283,8 @@ GtkWidget *pc_window_new(GtkApplication *app, PcSensors *sensors, double interva
 
     g_object_get(gtk_settings_get_default(), "gtk-application-prefer-dark-theme", &w->system_dark,
                  NULL);
-    char *legacy = pc_settings_legacy_path();
     w->settings_path = pc_settings_default_path();
-    w->settings = pc_settings_load(w->settings_path, legacy);
-    g_free(legacy);
+    w->settings = pc_settings_load(w->settings_path);
     w->applied_dark = w->system_dark;
     apply_theme_now(w); // before the window is shown, so there is no flash of the wrong theme
     w->gpu_sections =

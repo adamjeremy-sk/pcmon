@@ -75,15 +75,16 @@ static void on_fan_renamed(GtkEditable *editable, gpointer data) {
     d->options->changed(d->options->user_data);
 }
 
-void pc_options_ensure_fan(PcOptions *o, const char *fan_id, const char *placeholder) {
+void pc_options_ensure_fan(PcOptions *o, const char *fan_id, const char *label) {
     if (g_hash_table_contains(o->fan_entries, fan_id)) {
         return;
     }
     GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    GtkWidget *id_label = pc_label_new(fan_id, "dim", FALSE, FALSE);
-    gtk_widget_set_hexpand(id_label, TRUE);
+    GtkWidget *sensor_label = pc_label_new(label, "dim", FALSE, TRUE);
+    gtk_widget_set_tooltip_text(sensor_label, label); // the whole label when it is ellipsized
+    gtk_widget_set_hexpand(sensor_label, TRUE);
     GtkWidget *entry = gtk_entry_new();
-    g_object_set(entry, "placeholder-text", placeholder, NULL);
+    g_object_set(entry, "placeholder-text", "Not named", NULL);
     gtk_editable_set_width_chars(GTK_EDITABLE(entry), 16);
     const char *name = g_hash_table_lookup(o->settings->fan_names, fan_id);
     gtk_editable_set_text(GTK_EDITABLE(entry), name != NULL ? name : "");
@@ -92,7 +93,7 @@ void pc_options_ensure_fan(PcOptions *o, const char *fan_id, const char *placeho
     d->fan_id = g_strdup(fan_id);
     // Connected after set_text on purpose: filling in the saved name is not a change.
     g_signal_connect_data(entry, "changed", G_CALLBACK(on_fan_renamed), d, fan_entry_data_free, 0);
-    gtk_box_append(GTK_BOX(row), id_label);
+    gtk_box_append(GTK_BOX(row), sensor_label);
     gtk_box_append(GTK_BOX(row), entry);
     gtk_box_append(GTK_BOX(o->fan_box), row);
     g_hash_table_insert(o->fan_entries, g_strdup(fan_id), entry);

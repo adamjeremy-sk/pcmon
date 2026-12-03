@@ -19,5 +19,6 @@ char *pc_format_fan(const PcFan *fan);
 // "Fan" for a lone fan, "fan3" -> "Fan 3" (any case), otherwise the label itself. Caller frees.
 char *pc_fan_name(const PcFan *fan, guint fan_count);
 
-// The key fan names are stored under: the last word of the label ("nct6687 fan1" -> "fan1").
+// The key a fan's name is stored under in settings.ini: the fan's id ("nct6687/fan1", set by
+// pc_hwmon_fans), or its whole label when it has no id. Caller frees.
 char *pc_fan_id(const PcFan *fan);

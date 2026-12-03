@@ -79,13 +79,5 @@ char *pc_fan_name(const PcFan *fan, guint fan_count) {
 }
 
 char *pc_fan_id(const PcFan *fan) {
-    const char *end = fan->label + strlen(fan->label);
-    while (end > fan->label && g_ascii_isspace(end[-1])) {
-        end--;
-    }
-    const char *start = end;
-    while (start > fan->label && !g_ascii_isspace(start[-1])) {
-        start--;
-    }
-    return g_strndup(start, (gsize)(end - start));
+    return g_strdup(fan->id != NULL ? fan->id : fan->label);
 }

@@ -34,6 +34,7 @@ typedef struct {
     char *label;
     double value;
     gboolean percent;
+    char *id; // stable key for settings.ini ("nct6687/fan1"), or NULL; see pc_hwmon_fans
 } PcFan;
 
 typedef struct {

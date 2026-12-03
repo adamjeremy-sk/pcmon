@@ -33,6 +33,7 @@ void pc_fan_free(PcFan *fan) {
         return;
     }
     g_free(fan->label);
+    g_free(fan->id);
     g_free(fan);
 }
 

@@ -8,13 +8,6 @@
 
 #include "core/fsread.h"
 
-static void set_defaults_fan_names(GHashTable *names) {
-    g_hash_table_replace(names, g_strdup("fan1"), g_strdup("CPU Tower"));
-    g_hash_table_replace(names, g_strdup("fan5"), g_strdup("Front intake"));
-    g_hash_table_replace(names, g_strdup("fan6"), g_strdup("Rear exhaust"));
-    g_hash_table_replace(names, g_strdup("fan7"), g_strdup("Top case"));
-}
-
 PcSettings *pc_settings_default(void) {
     PcSettings *s = g_new0(PcSettings, 1);
     s->always_on_top = FALSE;
@@ -22,7 +15,6 @@ PcSettings *pc_settings_default(void) {
     s->show_shared_memory = TRUE;
     s->theme = PC_THEME_SYSTEM;
     s->fan_names = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
-    set_defaults_fan_names(s->fan_names);
     return s;
 }
 
@@ -88,38 +80,54 @@ static PcTheme get_theme(GKeyFile *kf) {
     return theme;
 }
 
-static gboolean load_file(PcSettings *s, const char *path) {
-    GKeyFile *kf = g_key_file_new();
-    gboolean ok = path != NULL && g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, NULL);
-    if (ok) {
-        s->always_on_top = get_bool(kf, "window", "always_on_top", FALSE);
-        s->opacity = CLAMP(get_int(kf, "window", "opacity", 100), PC_MIN_OPACITY, 100);
-        s->theme = get_theme(kf);
-        s->show_shared_memory = get_bool(kf, "display", "show_shared_memory", TRUE);
-        if (g_key_file_has_group(kf, "fans")) { // once saved, this list replaces the defaults
-            g_hash_table_remove_all(s->fan_names);
-            gsize count = 0;
-            char **keys = g_key_file_get_keys(kf, "fans", &count, NULL);
-            for (gsize i = 0; keys != NULL && i < count; i++) {
-                char *value = g_key_file_get_string(kf, "fans", keys[i], NULL);
-                pc_settings_set_fan_name(s, keys[i], value);
-                g_free(value);
-            }
-            g_strfreev(keys);
-        }
+// Takes the values from a parsed file; a missing or unreadable value keeps its default.
+static void read_values(PcSettings *s, GKeyFile *kf) {
+    s->always_on_top = get_bool(kf, "window", "always_on_top", FALSE);
+    s->opacity = CLAMP(get_int(kf, "window", "opacity", 100), PC_MIN_OPACITY, 100);
+    s->theme = get_theme(kf);
+    s->show_shared_memory = get_bool(kf, "display", "show_shared_memory", TRUE);
+    gsize count = 0;
+    char **keys = g_key_file_get_keys(kf, "fans", &count, NULL);
+    for (gsize i = 0; keys != NULL && i < count; i++) {
+        char *value = g_key_file_get_string(kf, "fans", keys[i], NULL);
+        pc_settings_set_fan_name(s, keys[i], value);
+        g_free(value);
     }
-    g_key_file_free(kf);
+    g_strfreev(keys);
+}
+
+// Copies the bytes of from to to (replacing it). FALSE when either step fails.
+static gboolean copy_file(const char *from, const char *to) {
+    char *bytes = NULL;
+    gsize length = 0;
+    gboolean ok = g_file_get_contents(from, &bytes, &length, NULL) &&
+                  g_file_set_contents(to, bytes, (gssize)length, NULL);
+    g_free(bytes);
     return ok;
 }
 
-PcSettings *pc_settings_load(const char *path, const char *fallback) {
+PcSettings *pc_settings_load(const char *path) {
+    g_return_val_if_fail(path != NULL, pc_settings_default());
     PcSettings *s = pc_settings_default();
-    if (!load_file(s, path)) {
-        PcSettings *fresh = pc_settings_default();
-        pc_settings_free(s);
-        s = fresh;
-        load_file(s, fallback);
+    GKeyFile *kf = g_key_file_new();
+    GError *error = NULL;
+    if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, &error)) {
+        read_values(s, kf);
+    } else if (!g_error_matches(error, G_FILE_ERROR, G_FILE_ERROR_NOENT)) {
+        // GKeyFile rejects the whole file for one bad line, and the next change of an option
+        // saves over it, so keep a copy and say where it is.
+        char *bad = g_strconcat(path, ".bad", NULL);
+        if (copy_file(path, bad)) {
+            g_printerr("pcmon: cannot load %s: %s. Using default settings; the file was copied "
+                       "to %s\n",
+                       path, error->message, bad);
+        } else {
+            g_printerr("pcmon: cannot load %s: %s. Using default settings\n", path, error->message);
+        }
+        g_free(bad);
     }
+    g_clear_error(&error);
+    g_key_file_free(kf);
     return s;
 }
 
@@ -149,32 +157,17 @@ void pc_settings_save(const PcSettings *settings, const char *path) {
         const char *k = g_ptr_array_index(keys, i);
         g_key_file_set_string(kf, "fans", k, g_hash_table_lookup(settings->fan_names, k));
     }
-    gboolean no_fans = keys->len == 0;
     g_ptr_array_unref(keys);
 
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0755);
     g_free(dir);
     char *data = g_key_file_to_data(kf, NULL, NULL);
-    if (no_fans) {
-        // g_key_file cannot hold an empty group, so append the bare header by hand.
-        char *with_group = g_strconcat(data, "\n[fans]\n", NULL);
-        g_free(data);
-        data = with_group;
-    }
     g_file_set_contents(path, data, -1, NULL);
     g_free(data);
     g_key_file_free(kf);
 }
 
-static char *config_path(const char *app) {
-    return g_build_filename(g_get_user_config_dir(), app, "settings.ini", NULL);
-}
-
 char *pc_settings_default_path(void) {
-    return config_path("pcmon");
-}
-
-char *pc_settings_legacy_path(void) {
-    return config_path("pymon");
+    return g_build_filename(g_get_user_config_dir(), "pcmon", "settings.ini", NULL);
 }
