@@ -4,7 +4,7 @@
 add_library(pcmon_core STATIC
     types.c fsread.c hwmon.c cpu.c ram.c proc_run.c nvidia.c gpu.c sensors.c json.c
     settings.c format.c)
-target_include_directories(pcmon_core PUBLIC ${CMAKE_SOURCE_DIR}/src)
+target_include_directories(pcmon_core PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(pcmon_core PUBLIC PkgConfig::GLIB2 PRIVATE pcmon_warnings)
 
 add_executable(pcmon-sensors sensors_dump.c)

@@ -20,11 +20,13 @@ done
 rm -rf "$stage" "$dist_dir/$name.zip" "$dist_dir/$name.zip.sha256"
 mkdir -p "$stage"
 
+# Developer build: warnings are errors and every test runs, the repository checks included.
 # PCMON_CMAKE_ARGS lets you pass extra options, for example -DCMAKE_C_COMPILER=clang.
 # shellcheck disable=SC2086
-cmake -S "$source_dir" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release ${PCMON_CMAKE_ARGS:-}
+cmake -S "$source_dir" -B "$build_dir" -DCMAKE_BUILD_TYPE=Release -DPCMON_WERROR=ON \
+  ${PCMON_CMAKE_ARGS:-}
 cmake --build "$build_dir" -j "$(nproc)"
-ctest --test-dir "$build_dir" --output-on-failure
+ctest --test-dir "$build_dir" --output-on-failure --no-tests=error
 cmake --install "$build_dir" --prefix "$stage" --strip
 
 if [ ! -x "$stage/bin/pcmon" ]; then
