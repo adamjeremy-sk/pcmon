@@ -16,6 +16,6 @@ endforeach()
 add_executable(make_fixture make_fixture.c)
 target_link_libraries(make_fixture PRIVATE pcmon_test_support pcmon_warnings)
 
-add_test(NAME SourceCheck.Repo COMMAND bash ${CMAKE_SOURCE_DIR}/tools/check_sources.sh)
-add_test(NAME Format.Check COMMAND bash ${CMAKE_SOURCE_DIR}/tools/check_format.sh)
+add_test(NAME SourceCheck.Repo COMMAND bash ${PROJECT_SOURCE_DIR}/tools/check_sources.sh)
+add_test(NAME Format.Check COMMAND bash ${PROJECT_SOURCE_DIR}/tools/check_format.sh)
 set_tests_properties(Format.Check PROPERTIES SKIP_RETURN_CODE 77)
