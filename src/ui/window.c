@@ -58,21 +58,24 @@ static void render_cpu(PcWindow *w, const PcCpu *cpu) {
     pc_section_finish(w->cpu);
 }
 
-static PcSection *gpu_section(PcWindow *w, const PcGpu *gpu, guint index) {
-    char *key = gpu->slot != NULL ? g_strdup(gpu->slot) : g_strdup_printf("%u", index);
+// What a GPU's section is kept under from one snapshot to the next: its PCI slot, or its
+// position in the snapshot when it has none.
+static char *gpu_key(const PcGpu *gpu, guint index) {
+    return gpu->slot != NULL ? g_strdup(gpu->slot) : g_strdup_printf("%u", index);
+}
+
+static PcSection *gpu_section(PcWindow *w, const PcGpu *gpu, const char *key) {
     PcSection *sec = g_hash_table_lookup(w->gpu_sections, key);
     if (sec == NULL) {
         sec =
             pc_section_new(GTK_BOX(w->gpu_box), gpu->name, "No sensor data exposed by the driver");
-        g_hash_table_insert(w->gpu_sections, key, sec);
-    } else {
-        g_free(key);
+        g_hash_table_insert(w->gpu_sections, g_strdup(key), sec);
     }
     return sec;
 }
 
-static void render_gpu(PcWindow *w, const PcGpu *gpu, guint index) {
-    PcSection *sec = gpu_section(w, gpu, index);
+static void render_gpu(PcWindow *w, const PcGpu *gpu, const char *key) {
+    PcSection *sec = gpu_section(w, gpu, key);
     gtk_label_set_text(GTK_LABEL(sec->title), gpu->name);
     gtk_widget_set_tooltip_text(sec->title, gpu->name);
     pc_section_begin(sec);
@@ -117,6 +120,20 @@ static void render_gpu(PcWindow *w, const PcGpu *gpu, guint index) {
     gtk_widget_set_visible(sec->container, pc_section_has_rows(sec) || !gpu->shared_memory);
 }
 
+// Hides the sections of GPUs that are not in the snapshot any more (drawn holds the keys of
+// those that are). render_gpu shows a section again when its GPU comes back.
+static void hide_gone_gpus(PcWindow *w, GHashTable *drawn) {
+    GHashTableIter iter;
+    gpointer key;
+    gpointer sec;
+    g_hash_table_iter_init(&iter, w->gpu_sections);
+    while (g_hash_table_iter_next(&iter, &key, &sec)) {
+        if (!g_hash_table_contains(drawn, key)) {
+            gtk_widget_set_visible(((PcSection *)sec)->container, FALSE);
+        }
+    }
+}
+
 static void render_fans(PcWindow *w, const PcSnapshot *snap) {
     pc_section_begin(w->fans);
     for (guint i = 0; i < snap->fans->len; i++) {
@@ -151,9 +168,15 @@ static void render_memory(PcWindow *w, const PcRam *ram) {
 static void render(PcWindow *w, const PcSnapshot *snap) {
     render_cpu(w, &snap->cpu);
     gtk_widget_set_visible(w->no_gpu, snap->gpus->len == 0);
+    GHashTable *drawn = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, NULL);
     for (guint i = 0; i < snap->gpus->len; i++) {
-        render_gpu(w, g_ptr_array_index(snap->gpus, i), i);
+        const PcGpu *gpu = g_ptr_array_index(snap->gpus, i);
+        char *key = gpu_key(gpu, i);
+        render_gpu(w, gpu, key);
+        g_hash_table_add(drawn, key);
     }
+    hide_gone_gpus(w, drawn);
+    g_hash_table_unref(drawn);
     render_fans(w, snap);
     render_memory(w, &snap->ram);
     char stamp[16];
