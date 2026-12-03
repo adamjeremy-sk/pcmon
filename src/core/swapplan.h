@@ -8,6 +8,10 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 // "Keep after restart" stores the swappiness here; pcmon-swap-helper writes and removes it.
 #define PCMON_SWAPPINESS_CONF_DIR "/etc/sysctl.d"
 #define PCMON_SWAPPINESS_CONF_NAME "99-pcmon-swappiness.conf"
@@ -103,3 +107,7 @@ bool pcmon_swappiness_parse(const char *text, int *value);
 // Writes the text of PCMON_SWAPPINESS_CONF for value into buf. Returns its length, or -1 when
 // value is out of range or buf is too small.
 int pcmon_swappiness_conf(int value, char *buf, size_t size);
+
+#ifdef __cplusplus
+}
+#endif

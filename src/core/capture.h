@@ -6,6 +6,8 @@
 
 #include <glib.h>
 
+G_BEGIN_DECLS
+
 // A capture holds the sysfs and procfs files that pcmon's readers look at on one machine, as
 // plain text that can be sent by mail, reviewed in a diff and checked in as a test machine
 // (tests/machines/). Format version 1, one record per line:
@@ -61,3 +63,5 @@ gboolean pcmon_capture_write(const char *root, const char *file, GError **error)
 // machine. FALSE with error set when the capture is malformed (then nothing is written) or
 // something cannot be made; nothing is ever written outside dir, and never through a link.
 gboolean pcmon_capture_load(const char *file, const char *dir, GError **error);
+
+G_END_DECLS

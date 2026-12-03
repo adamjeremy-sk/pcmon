@@ -6,5 +6,9 @@
 
 #include "core/types.h"
 
+G_BEGIN_DECLS
+
 // Indented JSON (two spaces) with the same field names the Python version printed.
 char *pcmon_snapshot_to_json(const PcmonSnapshot *snap);
+
+G_END_DECLS

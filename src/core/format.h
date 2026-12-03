@@ -6,6 +6,8 @@
 
 #include "core/types.h"
 
+G_BEGIN_DECLS
+
 // "edge" -> "Edge temp", "junction" -> "Junction temp", "mem" -> "Memory temp",
 // "temp3" -> "Temperature", anything else unchanged. Caller frees.
 char *pcmon_temp_name(const char *label);
@@ -22,3 +24,5 @@ char *pcmon_fan_name(const PcmonFan *fan, guint fan_count);
 // The key a fan's name is stored under in settings.ini: the fan's id ("nct6687/fan1", set by
 // pcmon_hwmon_fans), or its whole label when it has no id. Caller frees.
 char *pcmon_fan_id(const PcmonFan *fan);
+
+G_END_DECLS

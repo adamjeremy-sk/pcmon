@@ -6,6 +6,8 @@
 
 #include "core/types.h"
 
+G_BEGIN_DECLS
+
 // Every temp*_input of dir in degrees C, with its label and critical or maximum limit.
 // Returns PcmonTemp* elements.
 GPtrArray *pcmon_hwmon_temps(const char *dir);
@@ -14,3 +16,5 @@ GPtrArray *pcmon_hwmon_temps(const char *dir);
 // id is "<prefix>/fanN", or "fanN" without a prefix; N comes from the file name, never the label.
 // Returns PcmonFan* elements.
 GPtrArray *pcmon_hwmon_fans(const char *dir, const char *prefix);
+
+G_END_DECLS

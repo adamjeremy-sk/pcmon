@@ -6,6 +6,8 @@
 
 #include "core/capture_text.h"
 
+G_BEGIN_DECLS
+
 typedef struct PcmonCapTree PcmonCapTree;
 
 // A recorder for the folder root. NULL with error set when root is not a folder.
@@ -34,3 +36,5 @@ PcmonRecord *pcmon_captree_file_in(PcmonCapTree *tree, const char *folder, const
 // Real paths (relative to the root) of the entries of the folder rel whose names match pattern,
 // in pcmon_glob_dir's order.
 GPtrArray *pcmon_captree_glob(PcmonCapTree *tree, const char *rel, const char *pattern);
+
+G_END_DECLS

@@ -6,6 +6,8 @@
 
 #include <glib.h>
 
+G_BEGIN_DECLS
+
 #define PCMON_MIN_OPACITY 30 // percent; lower than this and the window is effectively invisible
 
 typedef enum {
@@ -39,3 +41,5 @@ char *pcmon_settings_default_path(void);
 
 // Replaces or removes (empty name) the name of one fan.
 void pcmon_settings_set_fan_name(PcmonSettings *settings, const char *fan_id, const char *name);
+
+G_END_DECLS

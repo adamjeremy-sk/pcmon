@@ -6,6 +6,8 @@
 
 #include "core/types.h"
 
+G_BEGIN_DECLS
+
 typedef struct PcmonSensors PcmonSensors;
 
 // root is "/" for the real machine, or a fake tree holding sys/ and proc/ (for tests). Only the
@@ -17,3 +19,5 @@ void pcmon_sensors_free(PcmonSensors *sensors);
 // very first call waits a quarter of a second to have something to compare with.
 // Blocks, so call it from a worker thread. The caller frees the snapshot.
 PcmonSnapshot *pcmon_sensors_collect(PcmonSensors *sensors);
+
+G_END_DECLS

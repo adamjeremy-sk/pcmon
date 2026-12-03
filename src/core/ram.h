@@ -7,6 +7,8 @@
 #include "core/swapplan.h"
 #include "core/types.h"
 
+G_BEGIN_DECLS
+
 // Parses /proc/meminfo text. used = MemTotal - MemAvailable (or MemFree when the kernel has
 // no MemAvailable). present is FALSE when MemTotal is missing or 0, and then nothing else is
 // set. The swap fields and available are set when their lines are there; swappiness never is.
@@ -21,3 +23,5 @@ PcmonOpt pcmon_ram_swap_used(const PcmonRam *ram);
 
 // The "Move swap to RAM" rule (pcmon_swap_plan) applied to a reading.
 PcmonSwapPlan pcmon_ram_swap_plan(const PcmonRam *ram);
+
+G_END_DECLS

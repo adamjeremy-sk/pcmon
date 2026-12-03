@@ -6,6 +6,8 @@
 
 #include <glib.h>
 
+G_BEGIN_DECLS
+
 typedef enum {
     PCMON_REC_COMMENT,    // path: the comment text (written, never read back)
     PCMON_REC_FILE,       // path; data: the content
@@ -35,3 +37,5 @@ GPtrArray *pcmon_capture_text_parse(const char *text, gsize len, GError **error)
 // Whether target is relative, zero or more ".." then names, and stays inside the tree when read
 // from the folder that holds the link at path.
 gboolean pcmon_capture_target_ok(const char *path, const char *target);
+
+G_END_DECLS

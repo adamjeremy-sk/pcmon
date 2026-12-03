@@ -6,6 +6,8 @@
 
 #include <glib.h>
 
+G_BEGIN_DECLS
+
 // A number that may be missing (the Python original used None).
 typedef struct {
     gboolean set;
@@ -84,3 +86,5 @@ void pcmon_fan_free(PcmonFan *fan);
 void pcmon_gpu_free(PcmonGpu *gpu);
 PcmonSnapshot *pcmon_snapshot_new(void);
 void pcmon_snapshot_free(PcmonSnapshot *snap);
+
+G_END_DECLS

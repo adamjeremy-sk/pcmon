@@ -6,6 +6,8 @@
 
 #include <glib.h>
 
+G_BEGIN_DECLS
+
 // The text of a file with surrounding whitespace removed, or NULL when it cannot be read.
 char *pcmon_read_text(const char *path);
 
@@ -26,3 +28,5 @@ GPtrArray *pcmon_glob_dir(const char *dir, const char *pattern);
 
 // realpath(); a copy of path itself when it cannot be resolved.
 char *pcmon_realpath(const char *path);
+
+G_END_DECLS

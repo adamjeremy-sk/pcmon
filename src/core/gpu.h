@@ -7,6 +7,8 @@
 #include "core/nvidia.h"
 #include "core/types.h"
 
+G_BEGIN_DECLS
+
 // Turns one `lspci -mm` line into a short GPU name, for example
 // "Radeon RX 7900 XTX" (prefixed with the vendor when the name does not contain it).
 // NULL when the line cannot be understood.
@@ -26,3 +28,5 @@ void pcmon_gpu_reader_free(PcmonGpuReader *reader);
 // Returns PcmonGpu* elements. When devs is not NULL it receives (as g_free'd strings in a set)
 // the resolved device paths of the GPUs, so their hwmon fans can be left out of the system fans.
 GPtrArray *pcmon_gpu_reader_read(PcmonGpuReader *reader, GHashTable *devs);
+
+G_END_DECLS

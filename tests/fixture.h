@@ -6,6 +6,8 @@
 
 #include <glib.h>
 
+G_BEGIN_DECLS
+
 // Writes the tree under root (which must exist). Returns FALSE when a file cannot be written.
 gboolean pcmon_fixture_build(const char *root);
 
@@ -23,3 +25,5 @@ char *pcmon_fixture_load(const char *capture_file);
 
 // The same for a capture in tests/machines/ (PCMON_TEST_MACHINES), such as "ryzen-desktop.txt".
 char *pcmon_fixture_load_machine(const char *name);
+
+G_END_DECLS

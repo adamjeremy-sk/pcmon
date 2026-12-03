@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 Adam Hainstock (@adamjeremy-sk)
-# Checks that every .c, .h and .sh file carries the SPDX and copyright headers, a purpose comment, and stays within size limits.
+# Checks that every .c, .h, .cpp and .sh file carries the SPDX and copyright headers, a purpose comment, and stays within size limits.
 set -u -o pipefail
 
 if [ "$#" -eq 0 ]; then
   cd "$(dirname "$0")/.." || exit 2
-  list=$(find src tests tools -type f \( -name '*.c' -o -name '*.h' -o -name '*.sh' \) | LC_ALL=C sort)
+  list=$(find src tests tools -type f \( -name '*.c' -o -name '*.h' -o -name '*.cpp' -o -name '*.sh' \) | LC_ALL=C sort)
 else
   list=$(printf '%s\n' "$@")
 fi

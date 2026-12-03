@@ -6,6 +6,8 @@
 
 #include "core/types.h"
 
+G_BEGIN_DECLS
+
 typedef struct {
     char *name;
     PcmonOpt temp;  // degrees C
@@ -36,3 +38,5 @@ PcmonNvidiaCache *pcmon_nvidia_cache_new(gboolean enabled);
 PcmonNvidiaCache *pcmon_nvidia_cache_new_with(PcmonSmiRun run, gpointer data);
 const GHashTable *pcmon_nvidia_cache_get(PcmonNvidiaCache *cache);
 void pcmon_nvidia_cache_free(PcmonNvidiaCache *cache);
+
+G_END_DECLS
