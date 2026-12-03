@@ -4,23 +4,23 @@
 
 #include "core/types.h"
 
-PcTemp *pc_temp_new(const char *label, double value, PcOpt crit) {
-    PcTemp *t = g_new0(PcTemp, 1);
+PcmonTemp *pcmon_temp_new(const char *label, double value, PcmonOpt crit) {
+    PcmonTemp *t = g_new0(PcmonTemp, 1);
     t->label = g_strdup(label);
     t->value = value;
     t->crit = crit;
     return t;
 }
 
-PcFan *pc_fan_new(const char *label, double value, gboolean percent) {
-    PcFan *f = g_new0(PcFan, 1);
+PcmonFan *pcmon_fan_new(const char *label, double value, gboolean percent) {
+    PcmonFan *f = g_new0(PcmonFan, 1);
     f->label = g_strdup(label);
     f->value = value;
     f->percent = percent;
     return f;
 }
 
-void pc_temp_free(PcTemp *temp) {
+void pcmon_temp_free(PcmonTemp *temp) {
     if (temp == NULL) {
         return;
     }
@@ -28,7 +28,7 @@ void pc_temp_free(PcTemp *temp) {
     g_free(temp);
 }
 
-void pc_fan_free(PcFan *fan) {
+void pcmon_fan_free(PcmonFan *fan) {
     if (fan == NULL) {
         return;
     }
@@ -37,15 +37,15 @@ void pc_fan_free(PcFan *fan) {
     g_free(fan);
 }
 
-GPtrArray *pc_temp_array_new(void) {
-    return g_ptr_array_new_with_free_func((GDestroyNotify)pc_temp_free);
+GPtrArray *pcmon_temp_array_new(void) {
+    return g_ptr_array_new_with_free_func((GDestroyNotify)pcmon_temp_free);
 }
 
-GPtrArray *pc_fan_array_new(void) {
-    return g_ptr_array_new_with_free_func((GDestroyNotify)pc_fan_free);
+GPtrArray *pcmon_fan_array_new(void) {
+    return g_ptr_array_new_with_free_func((GDestroyNotify)pcmon_fan_free);
 }
 
-void pc_gpu_free(PcGpu *gpu) {
+void pcmon_gpu_free(PcmonGpu *gpu) {
     if (gpu == NULL) {
         return;
     }
@@ -61,14 +61,14 @@ void pc_gpu_free(PcGpu *gpu) {
     g_free(gpu);
 }
 
-PcSnapshot *pc_snapshot_new(void) {
-    PcSnapshot *s = g_new0(PcSnapshot, 1);
-    s->gpus = g_ptr_array_new_with_free_func((GDestroyNotify)pc_gpu_free);
-    s->fans = pc_fan_array_new();
+PcmonSnapshot *pcmon_snapshot_new(void) {
+    PcmonSnapshot *s = g_new0(PcmonSnapshot, 1);
+    s->gpus = g_ptr_array_new_with_free_func((GDestroyNotify)pcmon_gpu_free);
+    s->fans = pcmon_fan_array_new();
     return s;
 }
 
-void pc_snapshot_free(PcSnapshot *snap) {
+void pcmon_snapshot_free(PcmonSnapshot *snap) {
     if (snap == NULL) {
         return;
     }

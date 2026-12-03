@@ -16,7 +16,7 @@ static const char kCss[] =
     "progressbar.warn progress { background-image: none; background-color: #e0962b; }\n"
     "progressbar.crit progress { background-image: none; background-color: #d64541; }\n";
 
-void pc_style_install(void) {
+void pcmon_style_install(void) {
     GtkCssProvider *provider = gtk_css_provider_new();
     gtk_css_provider_load_from_string(provider, kCss);
     gtk_style_context_add_provider_for_display(gdk_display_get_default(),

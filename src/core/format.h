@@ -8,17 +8,17 @@
 
 // "edge" -> "Edge temp", "junction" -> "Junction temp", "mem" -> "Memory temp",
 // "temp3" -> "Temperature", anything else unchanged. Caller frees.
-char *pc_temp_name(const char *label);
+char *pcmon_temp_name(const char *label);
 
 // How close a temperature is to its critical limit, 0..1 (100 C when the sensor has none).
-double pc_temp_frac(const PcTemp *temp);
+double pcmon_temp_frac(const PcmonTemp *temp);
 
 // "1,234 RPM" or "45%". Caller frees.
-char *pc_format_fan(const PcFan *fan);
+char *pcmon_format_fan(const PcmonFan *fan);
 
 // "Fan" for a lone fan, "fan3" -> "Fan 3" (any case), otherwise the label itself. Caller frees.
-char *pc_fan_name(const PcFan *fan, guint fan_count);
+char *pcmon_fan_name(const PcmonFan *fan, guint fan_count);
 
 // The key a fan's name is stored under in settings.ini: the fan's id ("nct6687/fan1", set by
-// pc_hwmon_fans), or its whole label when it has no id. Caller frees.
-char *pc_fan_id(const PcFan *fan);
+// pcmon_hwmon_fans), or its whole label when it has no id. Caller frees.
+char *pcmon_fan_id(const PcmonFan *fan);

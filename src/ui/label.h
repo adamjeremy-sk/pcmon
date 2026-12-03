@@ -8,4 +8,5 @@
 
 // A left-aligned label with an optional CSS class (NULL for none), optional word wrapping
 // and optional end ellipsis (about 36 characters wide).
-GtkWidget *pc_label_new(const char *text, const char *css_class, gboolean wrap, gboolean ellipsize);
+GtkWidget *pcmon_label_new(const char *text, const char *css_class, gboolean wrap,
+                           gboolean ellipsize);

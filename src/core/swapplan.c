@@ -40,8 +40,8 @@ static bool parse_u64(const char **p, uint64_t max, uint64_t *out) {
     return true;
 }
 
-PcMeminfo pc_meminfo_parse(const char *text) {
-    PcMeminfo info = {0};
+PcmonMeminfo pcmon_meminfo_parse(const char *text) {
+    PcmonMeminfo info = {0};
     if (text == NULL) {
         return info;
     }
@@ -50,12 +50,12 @@ PcMeminfo pc_meminfo_parse(const char *text) {
         unsigned bit;
         uint64_t *field;
     } keys[] = {
-        {"MemTotal", PC_MI_MEM_TOTAL, &info.mem_total},
-        {"MemFree", PC_MI_MEM_FREE, &info.mem_free},
-        {"MemAvailable", PC_MI_MEM_AVAILABLE, &info.mem_available},
-        {"SwapTotal", PC_MI_SWAP_TOTAL, &info.swap_total},
-        {"SwapFree", PC_MI_SWAP_FREE, &info.swap_free},
-        {"SwapCached", PC_MI_SWAP_CACHED, &info.swap_cached},
+        {"MemTotal", PCMON_MI_MEM_TOTAL, &info.mem_total},
+        {"MemFree", PCMON_MI_MEM_FREE, &info.mem_free},
+        {"MemAvailable", PCMON_MI_MEM_AVAILABLE, &info.mem_available},
+        {"SwapTotal", PCMON_MI_SWAP_TOTAL, &info.swap_total},
+        {"SwapFree", PCMON_MI_SWAP_FREE, &info.swap_free},
+        {"SwapCached", PCMON_MI_SWAP_CACHED, &info.swap_cached},
     };
     for (const char *line = text; *line != '\0';) {
         for (size_t i = 0; i < sizeof keys / sizeof keys[0]; i++) {
@@ -87,27 +87,28 @@ static uint64_t minus(uint64_t a, uint64_t b) {
     return a > b ? a - b : 0;
 }
 
-PcSwapPlan pc_swap_plan(const PcMeminfo *info) {
-    PcSwapPlan plan = {PC_SWAP_UNKNOWN, 0, 0, 0};
-    if ((info->have & PC_MI_SWAP_TOTAL) && info->swap_total == 0) {
-        plan.verdict = PC_SWAP_NO_SWAP;
+PcmonSwapPlan pcmon_swap_plan(const PcmonMeminfo *info) {
+    PcmonSwapPlan plan = {PCMON_SWAP_UNKNOWN, 0, 0, 0};
+    if ((info->have & PCMON_MI_SWAP_TOTAL) && info->swap_total == 0) {
+        plan.verdict = PCMON_SWAP_NO_SWAP;
         return plan;
     }
-    const unsigned needed = PC_MI_MEM_TOTAL | PC_MI_MEM_AVAILABLE | PC_MI_SWAP_TOTAL |
-                            PC_MI_SWAP_FREE | PC_MI_SWAP_CACHED;
+    const unsigned needed = PCMON_MI_MEM_TOTAL | PCMON_MI_MEM_AVAILABLE | PCMON_MI_SWAP_TOTAL |
+                            PCMON_MI_SWAP_FREE | PCMON_MI_SWAP_CACHED;
     if ((info->have & needed) != needed) {
         return plan;
     }
     plan.need = minus(minus(info->swap_total, info->swap_free), info->swap_cached);
     uint64_t five_percent = info->mem_total / 20;
-    plan.reserve = five_percent > PC_SWAP_RESERVE_MIN ? five_percent : PC_SWAP_RESERVE_MIN;
+    plan.reserve = five_percent > PCMON_SWAP_RESERVE_MIN ? five_percent : PCMON_SWAP_RESERVE_MIN;
     plan.available = info->mem_available;
     if (plan.need == 0) {
-        plan.verdict = PC_SWAP_NOTHING;
+        plan.verdict = PCMON_SWAP_NOTHING;
     } else if (plan.reserve <= plan.available && plan.need <= plan.available - plan.reserve) {
-        plan.verdict = PC_SWAP_FITS; // need + reserve <= available, written so it cannot overflow
+        plan.verdict =
+            PCMON_SWAP_FITS; // need + reserve <= available, written so it cannot overflow
     } else {
-        plan.verdict = PC_SWAP_NO_ROOM;
+        plan.verdict = PCMON_SWAP_NO_ROOM;
     }
     return plan;
 }
@@ -123,22 +124,22 @@ static void format_size(uint64_t bytes, char *buf, size_t size) {
     }
 }
 
-void pc_swap_plan_describe(const PcSwapPlan *plan, char *buf, size_t size) {
+void pcmon_swap_plan_describe(const PcmonSwapPlan *plan, char *buf, size_t size) {
     char need[32], reserve[32], available[32];
     format_size(plan->need, need, sizeof need);
     format_size(plan->reserve, reserve, sizeof reserve);
     format_size(plan->available, available, sizeof available);
     switch (plan->verdict) {
-    case PC_SWAP_FITS:
+    case PCMON_SWAP_FITS:
         snprintf(buf, size, "Moves %s from swap into RAM", need);
         break;
-    case PC_SWAP_NO_SWAP:
+    case PCMON_SWAP_NO_SWAP:
         snprintf(buf, size, "No swap is in use");
         break;
-    case PC_SWAP_NOTHING:
+    case PCMON_SWAP_NOTHING:
         snprintf(buf, size, "Nothing in swap");
         break;
-    case PC_SWAP_NO_ROOM:
+    case PCMON_SWAP_NO_ROOM:
         snprintf(buf, size, "Needs %s free RAM (plus %s reserve); %s available", need, reserve,
                  available);
         break;
@@ -209,7 +210,7 @@ static bool parse_priority(const char *s, const char *end, int *out) {
 }
 
 // One line of /proc/swaps: path, type, size, used, priority. FALSE when it is malformed.
-static bool parse_area(const char *line, PcSwapArea *area) {
+static bool parse_area(const char *line, PcmonSwapArea *area) {
     const char *p = line;
     const char *starts[5], *ends[5];
     for (int i = 0; i < 5; i++) {
@@ -227,7 +228,7 @@ static bool parse_area(const char *line, PcSwapArea *area) {
            parse_priority(starts[4], ends[4], &area->priority);
 }
 
-int pc_swaps_parse(const char *text, PcSwapArea *areas, int max) {
+int pcmon_swaps_parse(const char *text, PcmonSwapArea *areas, int max) {
     if (text == NULL || strncmp(text, "Filename", 8) != 0) {
         return -1;
     }
@@ -246,14 +247,14 @@ int pc_swaps_parse(const char *text, PcSwapArea *areas, int max) {
     return count;
 }
 
-int pc_swap_area_flags(const PcSwapArea *area) {
+int pcmon_swap_area_flags(const PcmonSwapArea *area) {
     if (area->priority < 0) {
         return 0;
     }
     return SWAP_FLAG_PREFER | ((area->priority << SWAP_FLAG_PRIO_SHIFT) & SWAP_FLAG_PRIO_MASK);
 }
 
-void pc_swaps_order(const PcSwapArea *areas, int count, int *order) {
+void pcmon_swaps_order(const PcmonSwapArea *areas, int count, int *order) {
     for (int i = 0; i < count; i++) {
         int j = i;
         for (; j > 0 && areas[order[j - 1]].priority < areas[i].priority; j--) {
@@ -263,7 +264,7 @@ void pc_swaps_order(const PcSwapArea *areas, int count, int *order) {
     }
 }
 
-bool pc_swappiness_parse(const char *text, int *value) {
+bool pcmon_swappiness_parse(const char *text, int *value) {
     if (text == NULL || text[0] == '\0') {
         return false;
     }
@@ -274,15 +275,15 @@ bool pc_swappiness_parse(const char *text, int *value) {
         }
         v = v * 10 + (text[i] - '0');
     }
-    if (v > PC_SWAPPINESS_MAX) {
+    if (v > PCMON_SWAPPINESS_MAX) {
         return false;
     }
     *value = v;
     return true;
 }
 
-int pc_swappiness_conf(int value, char *buf, size_t size) {
-    if (value < 0 || value > PC_SWAPPINESS_MAX) {
+int pcmon_swappiness_conf(int value, char *buf, size_t size) {
+    if (value < 0 || value > PCMON_SWAPPINESS_MAX) {
         return -1;
     }
     int n = snprintf(buf, size,

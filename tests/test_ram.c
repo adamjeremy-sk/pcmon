@@ -7,34 +7,34 @@
 #include "core/ram.h"
 
 static void test_used_is_total_minus_available(void) {
-    PcRam r = pc_parse_meminfo("MemTotal: 1000 kB\nMemFree: 100 kB\nMemAvailable: 400 kB\n");
+    PcmonRam r = pcmon_parse_meminfo("MemTotal: 1000 kB\nMemFree: 100 kB\nMemAvailable: 400 kB\n");
     g_assert_true(r.present);
     g_assert_cmpfloat(r.total, ==, 1000.0 * 1024);
     g_assert_cmpfloat(r.used, ==, 600.0 * 1024);
 }
 
 static void test_falls_back_to_free(void) {
-    PcRam r = pc_parse_meminfo("MemTotal: 1000 kB\nMemFree: 100 kB\n");
+    PcmonRam r = pcmon_parse_meminfo("MemTotal: 1000 kB\nMemFree: 100 kB\n");
     g_assert_true(r.present);
     g_assert_cmpfloat(r.used, ==, 900.0 * 1024);
 }
 
 static void test_no_available_or_free_means_all_used(void) {
-    PcRam r = pc_parse_meminfo("MemTotal: 1000 kB\n");
+    PcmonRam r = pcmon_parse_meminfo("MemTotal: 1000 kB\n");
     g_assert_true(r.present);
     g_assert_cmpfloat(r.used, ==, 1000.0 * 1024);
 }
 
 static void test_missing_total_is_not_present(void) {
-    g_assert_false(pc_parse_meminfo("MemFree: 100 kB\n").present);
-    g_assert_false(pc_parse_meminfo("MemTotal: 0 kB\n").present);
-    g_assert_false(pc_parse_meminfo("").present);
-    g_assert_false(pc_parse_meminfo(NULL).present);
+    g_assert_false(pcmon_parse_meminfo("MemFree: 100 kB\n").present);
+    g_assert_false(pcmon_parse_meminfo("MemTotal: 0 kB\n").present);
+    g_assert_false(pcmon_parse_meminfo("").present);
+    g_assert_false(pcmon_parse_meminfo(NULL).present);
 }
 
 static void test_similar_keys_do_not_match(void) {
     // "SwapTotal" and "MemTotalX" must not be taken for MemTotal.
-    PcRam r = pc_parse_meminfo("SwapTotal: 999 kB\nMemTotalX: 5 kB\nMemTotal: 1000 kB\n");
+    PcmonRam r = pcmon_parse_meminfo("SwapTotal: 999 kB\nMemTotalX: 5 kB\nMemTotal: 1000 kB\n");
     g_assert_cmpfloat(r.total, ==, 1000.0 * 1024);
 }
 

@@ -10,4 +10,4 @@
 
 // Creates the window. It takes over sensors and reads them every interval_seconds.
 // The window cleans up after itself when it is destroyed.
-GtkWidget *pc_window_new(GtkApplication *app, PcSensors *sensors, double interval_seconds);
+GtkWidget *pcmon_window_new(GtkApplication *app, PcmonSensors *sensors, double interval_seconds);

@@ -15,28 +15,28 @@ static char *path_in(const char *root, const char *relative) {
 }
 
 static void test_defaults(void) {
-    PcSettings *s = pc_settings_default();
+    PcmonSettings *s = pcmon_settings_default();
     g_assert_false(s->always_on_top);
     g_assert_cmpint(s->opacity, ==, 100);
-    g_assert_cmpint(s->theme, ==, PC_THEME_SYSTEM);
+    g_assert_cmpint(s->theme, ==, PCMON_THEME_SYSTEM);
     g_assert_true(s->show_shared_memory);
     g_assert_cmpuint(g_hash_table_size(s->fan_names), ==, 0);
-    pc_settings_free(s);
+    pcmon_settings_free(s);
 }
 
 static void test_missing_file_gives_defaults_quietly(void) {
     if (g_test_subprocess()) {
-        char *root = pc_fixture_make();
+        char *root = pcmon_fixture_make();
         char *path = path_in(root, "settings.ini");
-        PcSettings *s = pc_settings_load(path);
+        PcmonSettings *s = pcmon_settings_load(path);
         g_assert_cmpint(s->opacity, ==, 100);
         g_assert_cmpuint(g_hash_table_size(s->fan_names), ==, 0);
-        pc_settings_free(s);
+        pcmon_settings_free(s);
         char *bad = g_strconcat(path, ".bad", NULL);
         g_assert_false(g_file_test(bad, G_FILE_TEST_EXISTS));
         g_free(bad);
         g_free(path);
-        pc_fixture_remove(root);
+        pcmon_fixture_remove(root);
         return;
     }
     g_test_trap_subprocess(NULL, 0, G_TEST_SUBPROCESS_DEFAULT);
@@ -45,33 +45,33 @@ static void test_missing_file_gives_defaults_quietly(void) {
 }
 
 static void test_save_then_load(void) {
-    char *root = pc_fixture_make();
+    char *root = pcmon_fixture_make();
     char *path = path_in(root, "cfg/pcmon/settings.ini"); // the folders are created on save
-    PcSettings *s = pc_settings_default();
+    PcmonSettings *s = pcmon_settings_default();
     s->always_on_top = TRUE;
     s->opacity = 80;
-    s->theme = PC_THEME_DARK;
+    s->theme = PCMON_THEME_DARK;
     s->show_shared_memory = FALSE;
-    pc_settings_set_fan_name(s, "nct6687/fan2", "Pump");
-    pc_settings_set_fan_name(s, "nct6687/fan5", "Front");
-    pc_settings_set_fan_name(s, "nct6687/fan5", ""); // removes it
-    pc_settings_save(s, path);
-    pc_settings_free(s);
+    pcmon_settings_set_fan_name(s, "nct6687/fan2", "Pump");
+    pcmon_settings_set_fan_name(s, "nct6687/fan5", "Front");
+    pcmon_settings_set_fan_name(s, "nct6687/fan5", ""); // removes it
+    pcmon_settings_save(s, path);
+    pcmon_settings_free(s);
 
-    PcSettings *back = pc_settings_load(path);
+    PcmonSettings *back = pcmon_settings_load(path);
     g_assert_true(back->always_on_top);
     g_assert_cmpint(back->opacity, ==, 80);
-    g_assert_cmpint(back->theme, ==, PC_THEME_DARK);
+    g_assert_cmpint(back->theme, ==, PCMON_THEME_DARK);
     g_assert_false(back->show_shared_memory);
     g_assert_cmpuint(g_hash_table_size(back->fan_names), ==, 1);
     g_assert_cmpstr(g_hash_table_lookup(back->fan_names, "nct6687/fan2"), ==, "Pump");
     g_assert_null(g_hash_table_lookup(back->fan_names, "nct6687/fan5"));
-    pc_settings_free(back);
+    pcmon_settings_free(back);
     g_free(path);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(root);
 }
 
-// Fan ids hold '/', '@', '.' and ':' (see pc_hwmon_fans); GKeyFile must keep them as they are.
+// Fan ids hold '/', '@', '.' and ':' (see pcmon_hwmon_fans); GKeyFile must keep them as they are.
 static void test_fan_ids_round_trip_as_keys(void) {
     static const char *const kNames[][2] = {
         {"nct6687/fan1", "CPU"},
@@ -80,92 +80,92 @@ static void test_fan_ids_round_trip_as_keys(void) {
         {"it87@hwmon7/fan3", " Rear "}, // stored trimmed
         {"fan1", "GPU"},
     };
-    char *root = pc_fixture_make();
+    char *root = pcmon_fixture_make();
     char *path = path_in(root, "settings.ini");
-    PcSettings *s = pc_settings_default();
+    PcmonSettings *s = pcmon_settings_default();
     for (gsize i = 0; i < G_N_ELEMENTS(kNames); i++) {
-        pc_settings_set_fan_name(s, kNames[i][0], kNames[i][1]);
+        pcmon_settings_set_fan_name(s, kNames[i][0], kNames[i][1]);
     }
-    pc_settings_save(s, path);
-    pc_settings_free(s);
+    pcmon_settings_save(s, path);
+    pcmon_settings_free(s);
 
     char *text = NULL;
     g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
     g_assert_nonnull(strstr(text, "\ncorsaircpro@0003:1B1C:0C10.0005/fan4=Top = case #2\n"));
     g_free(text);
-    PcSettings *back = pc_settings_load(path);
+    PcmonSettings *back = pcmon_settings_load(path);
     g_assert_cmpuint(g_hash_table_size(back->fan_names), ==, G_N_ELEMENTS(kNames));
     for (gsize i = 0; i < G_N_ELEMENTS(kNames); i++) {
         char *expected = g_strstrip(g_strdup(kNames[i][1]));
         g_assert_cmpstr(g_hash_table_lookup(back->fan_names, kNames[i][0]), ==, expected);
         g_free(expected);
     }
-    pc_settings_free(back);
+    pcmon_settings_free(back);
     g_free(path);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(root);
 }
 
 static void test_theme_reads_any_case_and_ignores_junk(void) {
-    char *root = pc_fixture_make();
-    pc_fixture_write(root, "d.ini", "[window]\ntheme =  DARK \n");
-    pc_fixture_write(root, "j.ini", "[window]\ntheme = purple\n");
+    char *root = pcmon_fixture_make();
+    pcmon_fixture_write(root, "d.ini", "[window]\ntheme =  DARK \n");
+    pcmon_fixture_write(root, "j.ini", "[window]\ntheme = purple\n");
     char *dark = path_in(root, "d.ini");
     char *junk = path_in(root, "j.ini");
-    PcSettings *a = pc_settings_load(dark);
-    PcSettings *b = pc_settings_load(junk);
-    g_assert_cmpint(a->theme, ==, PC_THEME_DARK);
-    g_assert_cmpint(b->theme, ==, PC_THEME_SYSTEM);
-    pc_settings_free(a);
-    pc_settings_free(b);
+    PcmonSettings *a = pcmon_settings_load(dark);
+    PcmonSettings *b = pcmon_settings_load(junk);
+    g_assert_cmpint(a->theme, ==, PCMON_THEME_DARK);
+    g_assert_cmpint(b->theme, ==, PCMON_THEME_SYSTEM);
+    pcmon_settings_free(a);
+    pcmon_settings_free(b);
     g_free(dark);
     g_free(junk);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(root);
 }
 
 static void test_an_empty_fan_list_round_trips(void) {
-    char *root = pc_fixture_make();
+    char *root = pcmon_fixture_make();
     char *path = path_in(root, "settings.ini");
-    PcSettings *s = pc_settings_default();
-    pc_settings_save(s, path);
-    pc_settings_free(s);
-    PcSettings *back = pc_settings_load(path);
+    PcmonSettings *s = pcmon_settings_default();
+    pcmon_settings_save(s, path);
+    pcmon_settings_free(s);
+    PcmonSettings *back = pcmon_settings_load(path);
     g_assert_cmpuint(g_hash_table_size(back->fan_names), ==, 0);
-    pc_settings_free(back);
+    pcmon_settings_free(back);
     g_free(path);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(root);
 }
 
 static void test_by_hand_edits_are_read_leniently(void) {
-    char *root = pc_fixture_make();
-    pc_fixture_write(root, "a.ini",
-                     "[window]\nalways_on_top = Yes\nopacity = 5\n[display]\n"
-                     "show_shared_memory = off\n[fans]\nfan3 =   Side  \nfan4 =\n");
+    char *root = pcmon_fixture_make();
+    pcmon_fixture_write(root, "a.ini",
+                        "[window]\nalways_on_top = Yes\nopacity = 5\n[display]\n"
+                        "show_shared_memory = off\n[fans]\nfan3 =   Side  \nfan4 =\n");
     char *path = path_in(root, "a.ini");
-    PcSettings *s = pc_settings_load(path);
+    PcmonSettings *s = pcmon_settings_load(path);
     g_assert_true(s->always_on_top);
-    g_assert_cmpint(s->opacity, ==, PC_MIN_OPACITY); // clamped up
+    g_assert_cmpint(s->opacity, ==, PCMON_MIN_OPACITY); // clamped up
     g_assert_false(s->show_shared_memory);
     g_assert_cmpuint(g_hash_table_size(s->fan_names), ==, 1); // empty name = no name
     g_assert_cmpstr(g_hash_table_lookup(s->fan_names, "fan3"), ==, "Side");
-    pc_settings_free(s);
+    pcmon_settings_free(s);
     g_free(path);
 
-    pc_fixture_write(root, "b.ini", "[window]\nopacity = lots\nalways_on_top = maybe\n");
+    pcmon_fixture_write(root, "b.ini", "[window]\nopacity = lots\nalways_on_top = maybe\n");
     path = path_in(root, "b.ini");
-    s = pc_settings_load(path);
+    s = pcmon_settings_load(path);
     g_assert_cmpint(s->opacity, ==, 100);
     g_assert_false(s->always_on_top);
     g_assert_cmpuint(g_hash_table_size(s->fan_names), ==, 0); // no [fans] group: no names
-    pc_settings_free(s);
+    pcmon_settings_free(s);
     g_free(path);
 
-    pc_fixture_write(root, "c.ini", "[window]\nopacity = 250\n");
+    pcmon_fixture_write(root, "c.ini", "[window]\nopacity = 250\n");
     path = path_in(root, "c.ini");
-    s = pc_settings_load(path);
+    s = pcmon_settings_load(path);
     g_assert_cmpint(s->opacity, ==, 100); // clamped down
-    pc_settings_free(s);
+    pcmon_settings_free(s);
     g_free(path);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(root);
 }
 
 // One line without '=' makes GKeyFile reject the whole file. The NUL and 0xff bytes check that
@@ -183,20 +183,20 @@ static void check_file_holds(const char *path, const char *bytes, gsize length) 
 
 static void test_a_malformed_file_is_kept_as_bad(void) {
     if (g_test_subprocess()) {
-        char *root = pc_fixture_make();
+        char *root = pcmon_fixture_make();
         char *path = path_in(root, "settings.ini");
         char *bad = g_strconcat(path, ".bad", NULL);
         g_assert_true(g_file_set_contents(path, kMalformed, sizeof kMalformed - 1, NULL));
         g_assert_true(g_file_set_contents(bad, "an older copy\n", -1, NULL)); // gets replaced
-        PcSettings *s = pc_settings_load(path);
+        PcmonSettings *s = pcmon_settings_load(path);
         g_assert_cmpint(s->opacity, ==, 100);
         g_assert_cmpuint(g_hash_table_size(s->fan_names), ==, 0);
-        pc_settings_free(s);
+        pcmon_settings_free(s);
         check_file_holds(bad, kMalformed, sizeof kMalformed - 1);
         check_file_holds(path, kMalformed, sizeof kMalformed - 1); // loading leaves it alone
         g_free(bad);
         g_free(path);
-        pc_fixture_remove(root);
+        pcmon_fixture_remove(root);
         return;
     }
     g_test_trap_subprocess(NULL, 0, G_TEST_SUBPROCESS_DEFAULT);
@@ -208,17 +208,17 @@ static void test_a_malformed_file_is_kept_as_bad(void) {
 
 static void test_an_unreadable_file_gives_defaults(void) {
     if (g_test_subprocess()) {
-        char *root = pc_fixture_make();
+        char *root = pcmon_fixture_make();
         char *path = path_in(root, "settings.ini");
         g_assert_cmpint(g_mkdir(path, 0755), ==, 0); // exists, but cannot be read as a file
-        PcSettings *s = pc_settings_load(path);
+        PcmonSettings *s = pcmon_settings_load(path);
         g_assert_cmpint(s->opacity, ==, 100);
-        pc_settings_free(s);
+        pcmon_settings_free(s);
         char *bad = g_strconcat(path, ".bad", NULL);
         g_assert_false(g_file_test(bad, G_FILE_TEST_EXISTS)); // nothing to copy
         g_free(bad);
         g_free(path);
-        pc_fixture_remove(root);
+        pcmon_fixture_remove(root);
         return;
     }
     g_test_trap_subprocess(NULL, 0, G_TEST_SUBPROCESS_DEFAULT);
@@ -228,7 +228,7 @@ static void test_an_unreadable_file_gives_defaults(void) {
 }
 
 static void test_default_path(void) {
-    char *p = pc_settings_default_path();
+    char *p = pcmon_settings_default_path();
     g_assert_true(g_str_has_suffix(p, "/pcmon/settings.ini"));
     g_free(p);
 }

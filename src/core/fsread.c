@@ -10,7 +10,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-char *pc_read_text(const char *path) {
+char *pcmon_read_text(const char *path) {
     char *contents = NULL;
     if (!g_file_get_contents(path, &contents, NULL, NULL)) {
         return NULL;
@@ -19,7 +19,7 @@ char *pc_read_text(const char *path) {
     return contents;
 }
 
-gboolean pc_parse_int(const char *text, gint64 *out) {
+gboolean pcmon_parse_int(const char *text, gint64 *out) {
     if (text == NULL) {
         return FALSE;
     }
@@ -35,7 +35,7 @@ gboolean pc_parse_int(const char *text, gint64 *out) {
     return ok;
 }
 
-gboolean pc_parse_double(const char *text, double *out) {
+gboolean pcmon_parse_double(const char *text, double *out) {
     if (text == NULL) {
         return FALSE;
     }
@@ -50,14 +50,14 @@ gboolean pc_parse_double(const char *text, double *out) {
     return ok;
 }
 
-gboolean pc_read_int(const char *path, gint64 *out) {
-    char *text = pc_read_text(path);
-    gboolean ok = pc_parse_int(text, out);
+gboolean pcmon_read_int(const char *path, gint64 *out) {
+    char *text = pcmon_read_text(path);
+    gboolean ok = pcmon_parse_int(text, out);
     g_free(text);
     return ok;
 }
 
-int pc_tail_number(const char *text) {
+int pcmon_tail_number(const char *text) {
     size_t end = strlen(text);
     while (end > 0 && !g_ascii_isdigit(text[end - 1])) {
         end--;
@@ -76,15 +76,15 @@ int pc_tail_number(const char *text) {
 static int compare_names(gconstpointer a, gconstpointer b) {
     const char *x = *(const char *const *)a;
     const char *y = *(const char *const *)b;
-    int nx = pc_tail_number(x);
-    int ny = pc_tail_number(y);
+    int nx = pcmon_tail_number(x);
+    int ny = pcmon_tail_number(y);
     if (nx != ny) {
         return nx < ny ? -1 : 1;
     }
     return strcmp(x, y);
 }
 
-GPtrArray *pc_glob_dir(const char *dir, const char *pattern) {
+GPtrArray *pcmon_glob_dir(const char *dir, const char *pattern) {
     GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
     GDir *handle = g_dir_open(dir, 0, NULL);
     if (handle == NULL) {
@@ -107,7 +107,7 @@ GPtrArray *pc_glob_dir(const char *dir, const char *pattern) {
     return names;
 }
 
-char *pc_realpath(const char *path) {
+char *pcmon_realpath(const char *path) {
     char *resolved = realpath(path, NULL);
     if (resolved == NULL) {
         return g_strdup(path);

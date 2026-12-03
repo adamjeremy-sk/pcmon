@@ -10,41 +10,41 @@
 
 typedef struct {
     char *root;
-    PcSensors *sensors;
-    PcSnapshot *snap;
+    PcmonSensors *sensors;
+    PcmonSnapshot *snap;
 } Machine;
 
 static Machine load(const char *name) {
-    Machine m = {pc_fixture_load_machine(name), NULL, NULL};
+    Machine m = {pcmon_fixture_load_machine(name), NULL, NULL};
     g_assert_nonnull(m.root);
-    m.sensors = pc_sensors_new(m.root);
-    m.snap = pc_sensors_collect(m.sensors);
+    m.sensors = pcmon_sensors_new(m.root);
+    m.snap = pcmon_sensors_collect(m.sensors);
     return m;
 }
 
 static void unload(Machine *m) {
-    pc_snapshot_free(m->snap);
-    pc_sensors_free(m->sensors);
-    pc_fixture_remove(m->root);
+    pcmon_snapshot_free(m->snap);
+    pcmon_sensors_free(m->sensors);
+    pcmon_fixture_remove(m->root);
 }
 
-static const PcFan *fan_at(const GPtrArray *fans, guint index) {
+static const PcmonFan *fan_at(const GPtrArray *fans, guint index) {
     return g_ptr_array_index((GPtrArray *)fans, index);
 }
 
-static const PcGpu *gpu_at(const PcSnapshot *snap, guint index) {
+static const PcmonGpu *gpu_at(const PcmonSnapshot *snap, guint index) {
     return g_ptr_array_index(snap->gpus, index);
 }
 
 // The system fans are exactly ids, in this order.
-static void assert_fan_ids(const PcSnapshot *snap, const char *const *ids, guint count) {
+static void assert_fan_ids(const PcmonSnapshot *snap, const char *const *ids, guint count) {
     for (guint i = 0; i < snap->fans->len && i < count; i++) {
         g_assert_cmpstr(fan_at(snap->fans, i)->id, ==, ids[i]);
     }
     g_assert_cmpuint(snap->fans->len, ==, count);
 }
 
-static void assert_cpu_temp(const PcSnapshot *snap, const char *label, double value) {
+static void assert_cpu_temp(const PcmonSnapshot *snap, const char *label, double value) {
     g_assert_true(snap->cpu.has_temp);
     g_assert_cmpstr(snap->cpu.temp.label, ==, label);
     g_assert_cmpfloat(snap->cpu.temp.value, ==, value);
@@ -60,7 +60,7 @@ static void test_ryzen_desktop(void) {
     g_assert_false(m.snap->cpu.temp.crit.set); // k10temp gives none
 
     g_assert_cmpuint(m.snap->gpus->len, ==, 1);
-    const PcGpu *gpu = gpu_at(m.snap, 0);
+    const PcmonGpu *gpu = gpu_at(m.snap, 0);
     g_assert_cmpstr(gpu->vendor, ==, "AMD");
     g_assert_cmpstr(gpu->slot, ==, "0000:0c:00.0");
     g_assert_cmpstr(gpu->name, ==, "AMD GPU (card1)"); // no product_name, no lspci for a tree
@@ -68,7 +68,7 @@ static void test_ryzen_desktop(void) {
     g_assert_cmpfloat(gpu->vram_total.value, ==, 17163091968.0);
     g_assert_cmpfloat(gpu->load.value, ==, 3.0);
     g_assert_cmpuint(gpu->temps->len, ==, 3);
-    g_assert_cmpstr(((const PcTemp *)g_ptr_array_index(gpu->temps, 1))->label, ==, "junction");
+    g_assert_cmpstr(((const PcmonTemp *)g_ptr_array_index(gpu->temps, 1))->label, ==, "junction");
     g_assert_cmpuint(gpu->fans->len, ==, 1);
     g_assert_cmpstr(fan_at(gpu->fans, 0)->id, ==, "fan1");
 
@@ -90,7 +90,7 @@ static void test_laptop_labelled_fans(void) {
     g_assert_cmpfloat(m.snap->cpu.temp.crit.value, ==, 100.0);
 
     g_assert_cmpuint(m.snap->gpus->len, ==, 1);
-    const PcGpu *gpu = gpu_at(m.snap, 0);
+    const PcmonGpu *gpu = gpu_at(m.snap, 0);
     g_assert_cmpstr(gpu->vendor, ==, "Intel");
     g_assert_cmpstr(gpu->slot, ==, "0000:00:02.0");
     g_assert_true(gpu->shared_memory);
@@ -119,7 +119,7 @@ static void test_two_fan_chips(void) {
     assert_cpu_temp(m.snap, "Package id 0", 41.0);
 
     g_assert_cmpuint(m.snap->gpus->len, ==, 1);
-    const PcGpu *gpu = gpu_at(m.snap, 0);
+    const PcmonGpu *gpu = gpu_at(m.snap, 0);
     g_assert_cmpstr(gpu->vendor, ==, "NVIDIA");
     g_assert_cmpstr(gpu->slot, ==, "0000:01:00.0");
     g_assert_cmpstr(gpu->name, ==, "NVIDIA GPU (card0)"); // nvidia-smi is not asked for a tree
@@ -139,17 +139,17 @@ static char *read_extra(gpointer path) {
 
 // The nvidia-smi and lspci output in a capture give what the real machine would have shown.
 static void test_captured_helper_output(void) {
-    char *root = pc_fixture_load_machine("two-fan-chips.txt");
+    char *root = pcmon_fixture_load_machine("two-fan-chips.txt");
     g_assert_nonnull(root);
     char *smi = g_build_filename(root, "extra", "nvidia-smi", NULL);
     char *sys = g_build_filename(root, "sys", NULL);
-    PcGpuReader *reader = pc_gpu_reader_new_with_smi(sys, read_extra, smi);
-    GPtrArray *gpus = pc_gpu_reader_read(reader, NULL);
+    PcmonGpuReader *reader = pcmon_gpu_reader_new_with_smi(sys, read_extra, smi);
+    GPtrArray *gpus = pcmon_gpu_reader_read(reader, NULL);
     g_assert_cmpuint(gpus->len, ==, 1);
-    const PcGpu *gpu = g_ptr_array_index(gpus, 0);
+    const PcmonGpu *gpu = g_ptr_array_index(gpus, 0);
     g_assert_cmpstr(gpu->name, ==, "NVIDIA GeForce RTX 3070");
     g_assert_cmpuint(gpu->temps->len, ==, 1);
-    g_assert_cmpfloat(((const PcTemp *)g_ptr_array_index(gpu->temps, 0))->value, ==, 47.0);
+    g_assert_cmpfloat(((const PcmonTemp *)g_ptr_array_index(gpu->temps, 0))->value, ==, 47.0);
     g_assert_cmpfloat(gpu->vram_total.value, ==, 8192.0 * 1048576.0);
     g_assert_cmpfloat(gpu->load.value, ==, 4.0);
     g_assert_cmpuint(gpu->fans->len, ==, 1);
@@ -157,16 +157,16 @@ static void test_captured_helper_output(void) {
 
     char *lspci = g_build_filename(root, "extra", "lspci:0000:01:00.0", NULL);
     char *line = g_strstrip(read_extra(lspci));
-    char *name = pc_pretty_gpu_name(line, "NVIDIA");
+    char *name = pcmon_pretty_gpu_name(line, "NVIDIA");
     g_assert_cmpstr(name, ==, "NVIDIA GeForce RTX 3070");
     g_free(name);
     g_free(line);
     g_free(lspci);
     g_ptr_array_unref(gpus);
-    pc_gpu_reader_free(reader);
+    pcmon_gpu_reader_free(reader);
     g_free(sys);
     g_free(smi);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(root);
 }
 
 int main(int argc, char **argv) {

@@ -8,21 +8,21 @@
 
 #include "core/settings.h"
 
-typedef struct PcOptions PcOptions;
+typedef struct PcmonOptions PcmonOptions;
 
 // Called after any control changed; settings already hold the new values.
-typedef void (*PcOptionsChanged)(gpointer user_data);
+typedef void (*PcmonOptionsChanged)(gpointer user_data);
 
 // Builds the controls from settings (which the options keep updating; not owned).
 // swap_controls (may be NULL) is placed above the fan names; it works on its own and does not
 // call changed.
-PcOptions *pc_options_new(PcSettings *settings, GtkWidget *swap_controls, PcOptionsChanged changed,
-                          gpointer user_data);
-void pc_options_free(PcOptions *options);
+PcmonOptions *pcmon_options_new(PcmonSettings *settings, GtkWidget *swap_controls,
+                                PcmonOptionsChanged changed, gpointer user_data);
+void pcmon_options_free(PcmonOptions *options);
 
 // The "Options" button to place in the window.
-GtkWidget *pc_options_button(const PcOptions *options);
+GtkWidget *pcmon_options_button(const PcmonOptions *options);
 
 // Adds a name box for this fan the first time it is seen, beside label (the sensor's own label,
-// such as "nct6687 fan1"). The name is stored under fan_id (see pc_fan_id).
-void pc_options_ensure_fan(PcOptions *options, const char *fan_id, const char *label);
+// such as "nct6687 fan1"). The name is stored under fan_id (see pcmon_fan_id).
+void pcmon_options_ensure_fan(PcmonOptions *options, const char *fan_id, const char *label);

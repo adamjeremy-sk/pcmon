@@ -10,7 +10,7 @@
 #define HELPER_NAME "pcmon-swap-helper"
 #define HELPER_PREFIX HELPER_NAME ": "
 
-struct PcPrivileged {
+struct PcmonPrivileged {
     char *pkexec; // full path, or NULL when not installed
     char *helper; // full path without symlinks or "..", or NULL when not found
 };
@@ -60,14 +60,14 @@ static char *find_helper(void) {
     return found;
 }
 
-PcPrivileged *pc_privileged_new(void) {
-    PcPrivileged *p = g_new0(PcPrivileged, 1);
+PcmonPrivileged *pcmon_privileged_new(void) {
+    PcmonPrivileged *p = g_new0(PcmonPrivileged, 1);
     p->pkexec = g_find_program_in_path("pkexec");
     p->helper = find_helper();
     return p;
 }
 
-void pc_privileged_free(PcPrivileged *privileged) {
+void pcmon_privileged_free(PcmonPrivileged *privileged) {
     if (privileged == NULL) {
         return;
     }
@@ -76,7 +76,7 @@ void pc_privileged_free(PcPrivileged *privileged) {
     g_free(privileged);
 }
 
-const char *pc_privileged_unavailable(const PcPrivileged *privileged) {
+const char *pcmon_privileged_unavailable(const PcmonPrivileged *privileged) {
     if (privileged->pkexec == NULL) {
         return "pkexec is not installed (on Ubuntu: sudo apt install pkexec)";
     }
@@ -139,7 +139,7 @@ static char *outcome(GSubprocess *proc, GBytes *err) {
 
 typedef struct {
     GCancellable *cancellable; // a reference, or NULL
-    PcPrivilegedDone done;
+    PcmonPrivilegedDone done;
     gpointer user_data;
 } Run;
 
@@ -163,9 +163,9 @@ static void on_finished(GObject *source, GAsyncResult *result, gpointer data) {
     g_free(run);
 }
 
-void pc_privileged_run(const PcPrivileged *privileged, const char *const *args,
-                       GCancellable *cancellable, PcPrivilegedDone done, gpointer user_data) {
-    const char *why = pc_privileged_unavailable(privileged);
+void pcmon_privileged_run(const PcmonPrivileged *privileged, const char *const *args,
+                          GCancellable *cancellable, PcmonPrivilegedDone done, gpointer user_data) {
+    const char *why = pcmon_privileged_unavailable(privileged);
     if (why != NULL) {
         done(why, user_data);
         return;

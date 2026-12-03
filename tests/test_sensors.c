@@ -12,13 +12,13 @@
 #include "core/sensors.h"
 #include "fixture.h"
 
-static const PcFan *fan_at(const GPtrArray *fans, guint index) {
+static const PcmonFan *fan_at(const GPtrArray *fans, guint index) {
     return g_ptr_array_index((GPtrArray *)fans, index);
 }
 
-static const PcGpu *gpu_by_vendor(const PcSnapshot *snap, const char *vendor) {
+static const PcmonGpu *gpu_by_vendor(const PcmonSnapshot *snap, const char *vendor) {
     for (guint i = 0; i < snap->gpus->len; i++) {
-        const PcGpu *gpu = g_ptr_array_index(snap->gpus, i);
+        const PcmonGpu *gpu = g_ptr_array_index(snap->gpus, i);
         if (g_strcmp0(gpu->vendor, vendor) == 0) {
             return gpu;
         }
@@ -27,9 +27,9 @@ static const PcGpu *gpu_by_vendor(const PcSnapshot *snap, const char *vendor) {
 }
 
 static void test_snapshot_of_the_fixture_machine(void) {
-    char *root = pc_fixture_make();
-    PcSensors *sensors = pc_sensors_new(root);
-    PcSnapshot *snap = pc_sensors_collect(sensors);
+    char *root = pcmon_fixture_make();
+    PcmonSensors *sensors = pcmon_sensors_new(root);
+    PcmonSnapshot *snap = pcmon_sensors_collect(sensors);
 
     g_assert_cmpstr(snap->cpu.name, ==, "12th Gen Intel(R) Core(TM) i5-12600K");
     g_assert_true(snap->cpu.has_temp);
@@ -50,7 +50,7 @@ static void test_snapshot_of_the_fixture_machine(void) {
     g_assert_cmpstr(fan_at(snap->fans, 3)->id, ==, "nct6687/fan7");
     g_assert_cmpstr(fan_at(snap->fans, 4)->id, ==, "hwmon11/fan1");
     // A GPU's own fans have no chip prefix.
-    const PcGpu *amd = gpu_by_vendor(snap, "AMD");
+    const PcmonGpu *amd = gpu_by_vendor(snap, "AMD");
     g_assert_nonnull(amd);
     g_assert_cmpuint(amd->fans->len, ==, 1);
     g_assert_cmpstr(fan_at(amd->fans, 0)->label, ==, "fan1");
@@ -60,9 +60,9 @@ static void test_snapshot_of_the_fixture_machine(void) {
     g_assert_cmpfloat(snap->ram.total, ==, 32575916.0 * 1024);
     g_assert_cmpfloat(snap->ram.used, ==, (32575916.0 - 20000000.0) * 1024);
 
-    pc_snapshot_free(snap);
-    pc_sensors_free(sensors);
-    pc_fixture_remove(root);
+    pcmon_snapshot_free(snap);
+    pcmon_sensors_free(sensors);
+    pcmon_fixture_remove(root);
 }
 
 #define NCT_DEV "sys/devices/platform/nct6687.2592"
@@ -71,18 +71,18 @@ static void test_snapshot_of_the_fixture_machine(void) {
 // id, and hwmon3, which has no device link, its folder name. A chip that shares a name only with
 // chips without fans keeps the plain name.
 static void test_chips_sharing_a_name_get_their_device_in_the_id(void) {
-    char *root = pc_fixture_make();
-    pc_fixture_write(root, NCT_DEV "/hwmon/hwmon20/name", "nct6687\n");
-    pc_fixture_write(root, NCT_DEV "/hwmon/hwmon20/fan1_input", "900\n");
-    pc_fixture_link(root, NCT_DEV "/hwmon/hwmon20/device", "../..");
-    pc_fixture_link(root, "sys/class/hwmon/hwmon20",
-                    "../../devices/platform/nct6687.2592/hwmon/hwmon20");
-    pc_fixture_write(root, "sys/class/hwmon/hwmon21/name", "it87\n");
-    pc_fixture_write(root, "sys/class/hwmon/hwmon21/temp1_input", "30000\n");
-    pc_fixture_write(root, "sys/class/hwmon/hwmon22/name", "it87\n");
-    pc_fixture_write(root, "sys/class/hwmon/hwmon22/fan1_input", "700\n");
-    PcSensors *sensors = pc_sensors_new(root);
-    PcSnapshot *snap = pc_sensors_collect(sensors);
+    char *root = pcmon_fixture_make();
+    pcmon_fixture_write(root, NCT_DEV "/hwmon/hwmon20/name", "nct6687\n");
+    pcmon_fixture_write(root, NCT_DEV "/hwmon/hwmon20/fan1_input", "900\n");
+    pcmon_fixture_link(root, NCT_DEV "/hwmon/hwmon20/device", "../..");
+    pcmon_fixture_link(root, "sys/class/hwmon/hwmon20",
+                       "../../devices/platform/nct6687.2592/hwmon/hwmon20");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon21/name", "it87\n");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon21/temp1_input", "30000\n");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon22/name", "it87\n");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon22/fan1_input", "700\n");
+    PcmonSensors *sensors = pcmon_sensors_new(root);
+    PcmonSnapshot *snap = pcmon_sensors_collect(sensors);
 
     g_assert_cmpuint(snap->fans->len, ==, 7);
     g_assert_cmpstr(fan_at(snap->fans, 0)->label, ==, "nct6687@hwmon3 fan1");
@@ -99,53 +99,53 @@ static void test_chips_sharing_a_name_get_their_device_in_the_id(void) {
     g_assert_cmpuint(g_hash_table_size(ids), ==, snap->fans->len); // all different
     g_hash_table_unref(ids);
 
-    pc_snapshot_free(snap);
-    pc_sensors_free(sensors);
-    pc_fixture_remove(root);
+    pcmon_snapshot_free(snap);
+    pcmon_sensors_free(sensors);
+    pcmon_fixture_remove(root);
 }
 
 static void test_cpu_load_between_two_reads(void) {
-    char *root = pc_fixture_make();
-    PcSensors *sensors = pc_sensors_new(root);
-    PcSnapshot *first = pc_sensors_collect(sensors);
-    pc_snapshot_free(first);
+    char *root = pcmon_fixture_make();
+    PcmonSensors *sensors = pcmon_sensors_new(root);
+    PcmonSnapshot *first = pcmon_sensors_collect(sensors);
+    pcmon_snapshot_free(first);
     // 1000 -> 2000 jiffies in total, 850 -> 1350 of them idle: 50% busy.
-    pc_fixture_write(root, "proc/stat", "cpu  400 0 250 1300 50 0 0 0 0 0\n");
-    PcSnapshot *second = pc_sensors_collect(sensors);
+    pcmon_fixture_write(root, "proc/stat", "cpu  400 0 250 1300 50 0 0 0 0 0\n");
+    PcmonSnapshot *second = pcmon_sensors_collect(sensors);
     g_assert_true(second->cpu.load.set);
     g_assert_cmpfloat_with_epsilon(second->cpu.load.value, 50.0, 1e-9);
-    pc_snapshot_free(second);
-    pc_sensors_free(sensors);
-    pc_fixture_remove(root);
+    pcmon_snapshot_free(second);
+    pcmon_sensors_free(sensors);
+    pcmon_fixture_remove(root);
 }
 
 static void test_an_empty_machine_gives_an_empty_snapshot(void) {
     char *root = g_dir_make_tmp("pcmon-empty-XXXXXX", NULL);
-    PcSensors *sensors = pc_sensors_new(root);
-    PcSnapshot *snap = pc_sensors_collect(sensors);
+    PcmonSensors *sensors = pcmon_sensors_new(root);
+    PcmonSnapshot *snap = pcmon_sensors_collect(sensors);
     g_assert_cmpstr(snap->cpu.name, ==, "");
     g_assert_false(snap->cpu.has_temp);
     g_assert_false(snap->cpu.load.set);
     g_assert_cmpuint(snap->gpus->len, ==, 0);
     g_assert_cmpuint(snap->fans->len, ==, 0);
     g_assert_false(snap->ram.present);
-    char *json = pc_snapshot_to_json(snap);
+    char *json = pcmon_snapshot_to_json(snap);
     g_assert_nonnull(strstr(json, "\"temp\": null"));
     g_assert_nonnull(strstr(json, "\"gpus\": []"));
     g_assert_nonnull(strstr(json, "\"ram\": null"));
     g_free(json);
-    pc_snapshot_free(snap);
-    pc_sensors_free(sensors);
-    pc_fixture_remove(root);
+    pcmon_snapshot_free(snap);
+    pcmon_sensors_free(sensors);
+    pcmon_fixture_remove(root);
 }
 
 static void test_json_numbers_and_strings(void) {
-    char *root = pc_fixture_make();
-    pc_fixture_write(root, "proc/cpuinfo", "model name\t: A \"quoted\" \\ CPU\n");
-    pc_fixture_write(root, "sys/class/hwmon/hwmon1/temp1_input", "33500\n");
-    PcSensors *sensors = pc_sensors_new(root);
-    PcSnapshot *snap = pc_sensors_collect(sensors);
-    char *json = pc_snapshot_to_json(snap);
+    char *root = pcmon_fixture_make();
+    pcmon_fixture_write(root, "proc/cpuinfo", "model name\t: A \"quoted\" \\ CPU\n");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon1/temp1_input", "33500\n");
+    PcmonSensors *sensors = pcmon_sensors_new(root);
+    PcmonSnapshot *snap = pcmon_sensors_collect(sensors);
+    char *json = pcmon_snapshot_to_json(snap);
     g_assert_nonnull(strstr(json, "\"name\": \"A \\\"quoted\\\" \\\\ CPU\""));
     g_assert_nonnull(strstr(json, "\"value\": 33.5"));
     g_assert_nonnull(strstr(json, "\"vram_total\": 27632381952"));
@@ -155,28 +155,28 @@ static void test_json_numbers_and_strings(void) {
                                   "      \"value\": 858,"));
     g_assert_nonnull(strstr(json, "\"label\": \"fan1\",\n          \"id\": \"fan1\",\n"));
     g_free(json);
-    pc_snapshot_free(snap);
-    pc_sensors_free(sensors);
-    pc_fixture_remove(root);
+    pcmon_snapshot_free(snap);
+    pcmon_sensors_free(sensors);
+    pcmon_fixture_remove(root);
 }
 
 // Text from drivers is not always UTF-8, and JSON has no NaN; the output must still be JSON.
 static void test_json_stays_valid_with_odd_input(void) {
-    PcSnapshot *snap = pc_snapshot_new();
+    PcmonSnapshot *snap = pcmon_snapshot_new();
     snap->cpu.name = g_strdup("Bad \xff\xfe name");
-    g_ptr_array_add(snap->fans, pc_fan_new("caf\xc3 fan1", 33.5, FALSE)); // cut-off sequence
+    g_ptr_array_add(snap->fans, pcmon_fan_new("caf\xc3 fan1", 33.5, FALSE)); // cut-off sequence
     snap->ram.present = TRUE;
     snap->ram.used = NAN;
     snap->ram.total = INFINITY;
-    char *json = pc_snapshot_to_json(snap);
+    char *json = pcmon_snapshot_to_json(snap);
     g_assert_true(g_utf8_validate(json, -1, NULL));
     g_assert_nonnull(strstr(json, "\"name\": \"Bad \xef\xbf\xbd")); // U+FFFD
     g_assert_nonnull(strstr(json, "\"label\": \"caf\xef\xbf\xbd fan1\""));
-    g_assert_nonnull(strstr(json, "\"id\": null")); // made by pc_fan_new, as NVIDIA fans are
+    g_assert_nonnull(strstr(json, "\"id\": null")); // made by pcmon_fan_new, as NVIDIA fans are
     g_assert_nonnull(strstr(json, "\"used\": null"));
     g_assert_nonnull(strstr(json, "\"total\": null"));
     g_free(json);
-    pc_snapshot_free(snap);
+    pcmon_snapshot_free(snap);
 }
 
 // Numbers use '.' even where the C library would write "33,5".
@@ -194,18 +194,18 @@ static void test_json_numbers_ignore_the_locale(void) {
         return;
     }
     g_assert_cmpstr(localeconv()->decimal_point, ==, ",");
-    PcSnapshot *snap = pc_snapshot_new();
-    g_ptr_array_add(snap->fans, pc_fan_new("fan1", 33.5, TRUE));
+    PcmonSnapshot *snap = pcmon_snapshot_new();
+    g_ptr_array_add(snap->fans, pcmon_fan_new("fan1", 33.5, TRUE));
     snap->ram.present = TRUE;
     snap->ram.used = 0.1;
     snap->ram.total = 27632381952.0;
-    char *json = pc_snapshot_to_json(snap);
+    char *json = pcmon_snapshot_to_json(snap);
     setlocale(LC_NUMERIC, saved);
     g_assert_nonnull(strstr(json, "\"value\": 33.5,"));
     g_assert_nonnull(strstr(json, "\"used\": 0.1,"));
     g_assert_nonnull(strstr(json, "\"total\": 27632381952\n"));
     g_free(json);
-    pc_snapshot_free(snap);
+    pcmon_snapshot_free(snap);
     g_free(saved);
 }
 

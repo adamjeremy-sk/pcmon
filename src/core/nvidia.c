@@ -12,25 +12,25 @@
 #define SMI_CACHE_US (2 * G_USEC_PER_SEC)
 #define MIB 1048576.0
 
-static void nvidia_gpu_free(PcNvidiaGpu *gpu) {
+static void nvidia_gpu_free(PcmonNvidiaGpu *gpu) {
     g_free(gpu->name);
     g_free(gpu);
 }
 
-static PcOpt opt_number(const char *text) {
+static PcmonOpt opt_number(const char *text) {
     double v;
-    return pc_parse_double(text, &v) ? pc_some(v) : pc_none();
+    return pcmon_parse_double(text, &v) ? pcmon_some(v) : pcmon_none();
 }
 
-static PcOpt opt_mib(const char *text) {
-    PcOpt o = opt_number(text);
+static PcmonOpt opt_mib(const char *text) {
+    PcmonOpt o = opt_number(text);
     if (o.set) {
         o.value = (double)(gint64)(o.value * MIB); // whole bytes, as int() does
     }
     return o;
 }
 
-GHashTable *pc_parse_nvidia_smi(const char *text) {
+GHashTable *pcmon_parse_nvidia_smi(const char *text) {
     GHashTable *table =
         g_hash_table_new_full(g_str_hash, g_str_equal, g_free, (GDestroyNotify)nvidia_gpu_free);
     if (text == NULL) {
@@ -51,13 +51,13 @@ GHashTable *pc_parse_nvidia_smi(const char *text) {
             // "00000000:01:00.0" -> "0000:01:00.0": the last 12 characters
             char *key = g_strdup(len > 12 ? bus + (len - 12) : bus);
             g_free(bus);
-            PcNvidiaGpu *gpu = g_new0(PcNvidiaGpu, 1);
+            PcmonNvidiaGpu *gpu = g_new0(PcmonNvidiaGpu, 1);
             gpu->name = g_strdup(parts[1]);
             gpu->temp = opt_number(parts[2]);
             gpu->used = opt_mib(parts[3]);
             gpu->total = opt_mib(parts[4]);
             gpu->fan_pct = opt_number(parts[5]);
-            gpu->load = count > 6 ? opt_number(parts[6]) : pc_none();
+            gpu->load = count > 6 ? opt_number(parts[6]) : pcmon_none();
             g_hash_table_replace(table, key, gpu);
         }
         g_strfreev(parts);
@@ -66,8 +66,8 @@ GHashTable *pc_parse_nvidia_smi(const char *text) {
     return table;
 }
 
-struct PcNvidiaCache {
-    PcSmiRun run; // NULL: never ask
+struct PcmonNvidiaCache {
+    PcmonSmiRun run; // NULL: never ask
     gpointer run_data;
     gint64 taken_at;
     GHashTable *table;
@@ -80,25 +80,25 @@ static char *run_nvidia_smi(gpointer data) {
     if (smi == NULL) {
         return NULL;
     }
-    char *argv[] = {smi, "--query-gpu=" PC_SMI_QUERY, "--format=csv,noheader,nounits", NULL};
-    char *out = pc_run_capture(argv, 2000);
+    char *argv[] = {smi, "--query-gpu=" PCMON_SMI_QUERY, "--format=csv,noheader,nounits", NULL};
+    char *out = pcmon_run_capture(argv, 2000);
     g_free(smi);
     return out;
 }
 
-PcNvidiaCache *pc_nvidia_cache_new_with(PcSmiRun run, gpointer data) {
-    PcNvidiaCache *c = g_new0(PcNvidiaCache, 1);
+PcmonNvidiaCache *pcmon_nvidia_cache_new_with(PcmonSmiRun run, gpointer data) {
+    PcmonNvidiaCache *c = g_new0(PcmonNvidiaCache, 1);
     c->run = run;
     c->run_data = data;
-    c->table = pc_parse_nvidia_smi(NULL);
+    c->table = pcmon_parse_nvidia_smi(NULL);
     return c;
 }
 
-PcNvidiaCache *pc_nvidia_cache_new(gboolean enabled) {
-    return pc_nvidia_cache_new_with(enabled ? run_nvidia_smi : NULL, NULL);
+PcmonNvidiaCache *pcmon_nvidia_cache_new(gboolean enabled) {
+    return pcmon_nvidia_cache_new_with(enabled ? run_nvidia_smi : NULL, NULL);
 }
 
-const GHashTable *pc_nvidia_cache_get(PcNvidiaCache *cache) {
+const GHashTable *pcmon_nvidia_cache_get(PcmonNvidiaCache *cache) {
     if (cache->run == NULL) {
         return cache->table;
     }
@@ -109,12 +109,12 @@ const GHashTable *pc_nvidia_cache_get(PcNvidiaCache *cache) {
     cache->taken_at = now;
     char *out = cache->run(cache->run_data);
     g_hash_table_unref(cache->table);
-    cache->table = pc_parse_nvidia_smi(out); // empty when out is NULL
+    cache->table = pcmon_parse_nvidia_smi(out); // empty when out is NULL
     g_free(out);
     return cache->table;
 }
 
-void pc_nvidia_cache_free(PcNvidiaCache *cache) {
+void pcmon_nvidia_cache_free(PcmonNvidiaCache *cache) {
     if (cache == NULL) {
         return;
     }

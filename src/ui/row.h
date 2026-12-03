@@ -7,23 +7,23 @@
 #include <gtk/gtk.h>
 
 // Fractions at which a bar turns orange and then red.
-#define PC_TEMP_WARN 0.75 // as a fraction of the sensor's critical temperature
-#define PC_TEMP_CRIT 0.90
-#define PC_USAGE_WARN 0.70 // as a fraction of capacity
-#define PC_USAGE_CRIT 0.90
+#define PCMON_TEMP_WARN 0.75 // as a fraction of the sensor's critical temperature
+#define PCMON_TEMP_CRIT 0.90
+#define PCMON_USAGE_WARN 0.70 // as a fraction of capacity
+#define PCMON_USAGE_CRIT 0.90
 
 typedef struct {
     GtkWidget *box; // add this to a container
     GtkWidget *name;
     GtkWidget *value;
     GtkWidget *bar;
-} PcRow;
+} PcmonRow;
 
-PcRow *pc_row_new(const char *name);
+PcmonRow *pcmon_row_new(const char *name);
 
 // Shows text on the right. A frac of 0..1 shows the bar, coloured by the two thresholds;
 // a negative frac hides it.
-void pc_row_update(PcRow *row, const char *text, double frac, double warn, double crit);
+void pcmon_row_update(PcmonRow *row, const char *text, double frac, double warn, double crit);
 
-// The widgets belong to their parent; this frees only the PcRow itself.
-void pc_row_free(PcRow *row);
+// The widgets belong to their parent; this frees only the PcmonRow itself.
+void pcmon_row_free(PcmonRow *row);

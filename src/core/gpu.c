@@ -11,14 +11,14 @@
 #include "core/nvidia.h"
 #include "core/proc_run.h"
 
-struct PcGpuReader {
+struct PcmonGpuReader {
     char *sys;
     gboolean run_helpers;
     GHashTable *names; // slot or card path -> cached name
-    PcNvidiaCache *smi;
+    PcmonNvidiaCache *smi;
 };
 
-char *pc_pretty_gpu_name(const char *lspci_line, const char *vendor_name) {
+char *pcmon_pretty_gpu_name(const char *lspci_line, const char *vendor_name) {
     if (lspci_line == NULL) {
         return NULL;
     }
@@ -55,29 +55,30 @@ char *pc_pretty_gpu_name(const char *lspci_line, const char *vendor_name) {
     return name;
 }
 
-PcGpuReader *pc_gpu_reader_new(const char *sys_root, gboolean run_helpers) {
-    PcGpuReader *r = g_new0(PcGpuReader, 1);
+PcmonGpuReader *pcmon_gpu_reader_new(const char *sys_root, gboolean run_helpers) {
+    PcmonGpuReader *r = g_new0(PcmonGpuReader, 1);
     r->sys = g_strdup(sys_root);
     r->run_helpers = run_helpers;
     r->names = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
-    r->smi = pc_nvidia_cache_new(run_helpers);
+    r->smi = pcmon_nvidia_cache_new(run_helpers);
     return r;
 }
 
-PcGpuReader *pc_gpu_reader_new_with_smi(const char *sys_root, PcSmiRun run, gpointer data) {
-    PcGpuReader *r = pc_gpu_reader_new(sys_root, FALSE);
-    pc_nvidia_cache_free(r->smi);
-    r->smi = pc_nvidia_cache_new_with(run, data);
+PcmonGpuReader *pcmon_gpu_reader_new_with_smi(const char *sys_root, PcmonSmiRun run,
+                                              gpointer data) {
+    PcmonGpuReader *r = pcmon_gpu_reader_new(sys_root, FALSE);
+    pcmon_nvidia_cache_free(r->smi);
+    r->smi = pcmon_nvidia_cache_new_with(run, data);
     return r;
 }
 
-void pc_gpu_reader_free(PcGpuReader *reader) {
+void pcmon_gpu_reader_free(PcmonGpuReader *reader) {
     if (reader == NULL) {
         return;
     }
     g_free(reader->sys);
     g_hash_table_unref(reader->names);
-    pc_nvidia_cache_free(reader->smi);
+    pcmon_nvidia_cache_free(reader->smi);
     g_free(reader);
 }
 
@@ -120,7 +121,7 @@ static gboolean is_intel_igpu_slot(const char *slot) {
 // PCI_SLOT_NAME from the device's uevent file, lower case; NULL when there is none.
 static char *read_slot(const char *dev) {
     char *path = g_build_filename(dev, "uevent", NULL);
-    char *text = pc_read_text(path);
+    char *text = pcmon_read_text(path);
     g_free(path);
     char *slot = NULL;
     if (text != NULL) {
@@ -142,16 +143,16 @@ static char *query_lspci_name(const char *slot, const char *vendor) {
         return NULL;
     }
     char *argv[] = {lspci, "-mm", "-s", (char *)slot, NULL};
-    char *out = pc_run_capture(argv, 2000);
+    char *out = pcmon_run_capture(argv, 2000);
     g_free(lspci);
     char *line = out != NULL ? g_strstrip(out) : NULL;
-    char *name = pc_pretty_gpu_name(line, vendor);
+    char *name = pcmon_pretty_gpu_name(line, vendor);
     g_free(out);
     return name;
 }
 
 // The name of a GPU: product_name from the driver, else lspci, else "<vendor> GPU (cardN)".
-static char *gpu_name(PcGpuReader *r, const char *dev, const char *card, const char *vendor,
+static char *gpu_name(PcmonGpuReader *r, const char *dev, const char *card, const char *vendor,
                       const char *slot) {
     char *key = g_strdup(slot != NULL ? slot : card);
     const char *cached = g_hash_table_lookup(r->names, key);
@@ -160,7 +161,7 @@ static char *gpu_name(PcGpuReader *r, const char *dev, const char *card, const c
         return g_strdup(cached);
     }
     char *product_path = g_build_filename(dev, "product_name", NULL);
-    char *name = pc_read_text(product_path);
+    char *name = pcmon_read_text(product_path);
     g_free(product_path);
     if (name == NULL || name[0] == '\0') {
         g_free(name);
@@ -176,23 +177,23 @@ static char *gpu_name(PcGpuReader *r, const char *dev, const char *card, const c
     return name;
 }
 
-static PcOpt read_opt_int(const char *dir, const char *file) {
+static PcmonOpt read_opt_int(const char *dir, const char *file) {
     char *path = g_build_filename(dir, file, NULL);
     gint64 v;
-    PcOpt o = pc_read_int(path, &v) ? pc_some((double)v) : pc_none();
+    PcmonOpt o = pcmon_read_int(path, &v) ? pcmon_some((double)v) : pcmon_none();
     g_free(path);
     return o;
 }
 
 // Replaces what sysfs gave with what nvidia-smi reports for the same PCI slot.
-static void apply_nvidia(PcGpu *gpu, const PcNvidiaGpu *s) {
+static void apply_nvidia(PcmonGpu *gpu, const PcmonNvidiaGpu *s) {
     if (s->name != NULL && s->name[0] != '\0') {
         g_free(gpu->name);
         gpu->name = g_strdup(s->name);
     }
     if (s->temp.set) {
         g_ptr_array_set_size(gpu->temps, 0);
-        g_ptr_array_add(gpu->temps, pc_temp_new("GPU", s->temp.value, pc_none()));
+        g_ptr_array_add(gpu->temps, pcmon_temp_new("GPU", s->temp.value, pcmon_none()));
     }
     gpu->vram_used = s->used;
     gpu->vram_total = s->total;
@@ -201,14 +202,14 @@ static void apply_nvidia(PcGpu *gpu, const PcNvidiaGpu *s) {
     }
     if (s->fan_pct.set) {
         g_ptr_array_set_size(gpu->fans, 0);
-        g_ptr_array_add(gpu->fans, pc_fan_new("fan1", s->fan_pct.value, TRUE));
+        g_ptr_array_add(gpu->fans, pcmon_fan_new("fan1", s->fan_pct.value, TRUE));
     }
 }
 
-static PcGpu *read_card(PcGpuReader *r, const char *card, char **dev_out) {
+static PcmonGpu *read_card(PcmonGpuReader *r, const char *card, char **dev_out) {
     char *dev = g_build_filename(card, "device", NULL);
     char *vendor_path = g_build_filename(dev, "vendor", NULL);
-    char *vendor_text = pc_read_text(vendor_path);
+    char *vendor_text = pcmon_read_text(vendor_path);
     g_free(vendor_path);
     if (vendor_text == NULL || vendor_text[0] == '\0') {
         g_free(vendor_text);
@@ -220,25 +221,25 @@ static PcGpu *read_card(PcGpuReader *r, const char *card, char **dev_out) {
     const char *vendor = vendor_name(vendor_id);
     g_free(vendor_id);
 
-    PcGpu *gpu = g_new0(PcGpu, 1);
+    PcmonGpu *gpu = g_new0(PcmonGpu, 1);
     gpu->slot = read_slot(dev);
     gpu->vendor = g_strdup(vendor);
     gpu->name = gpu_name(r, dev, card, vendor, gpu->slot);
-    gpu->temps = pc_temp_array_new();
-    gpu->fans = pc_fan_array_new();
+    gpu->temps = pcmon_temp_array_new();
+    gpu->fans = pcmon_fan_array_new();
     gpu->vram_used = read_opt_int(dev, "mem_info_vram_used");
     gpu->vram_total = read_opt_int(dev, "mem_info_vram_total");
     // AMD exposes this in sysfs. Intel has no unprivileged equivalent.
     gpu->load = read_opt_int(dev, "gpu_busy_percent");
 
     char *hwmon_parent = g_build_filename(dev, "hwmon", NULL);
-    GPtrArray *hw = pc_glob_dir(hwmon_parent, "hwmon*");
+    GPtrArray *hw = pcmon_glob_dir(hwmon_parent, "hwmon*");
     g_free(hwmon_parent);
     if (hw->len > 0) {
         g_ptr_array_unref(gpu->temps);
         g_ptr_array_unref(gpu->fans);
-        gpu->temps = pc_hwmon_temps(g_ptr_array_index(hw, 0));
-        gpu->fans = pc_hwmon_fans(g_ptr_array_index(hw, 0), "");
+        gpu->temps = pcmon_hwmon_temps(g_ptr_array_index(hw, 0));
+        gpu->fans = pcmon_hwmon_fans(g_ptr_array_index(hw, 0), "");
     }
     g_ptr_array_unref(hw);
 
@@ -251,28 +252,28 @@ static PcGpu *read_card(PcGpuReader *r, const char *card, char **dev_out) {
 
 // The proprietary NVIDIA driver exposes nothing through sysfs, so nvidia-smi fills in. It is only
 // asked when a card has NVIDIA's vendor id (0x10de), not on every machine that has it installed.
-static void apply_nvidia_smi(PcGpuReader *r, GPtrArray *gpus) {
+static void apply_nvidia_smi(PcmonGpuReader *r, GPtrArray *gpus) {
     gboolean any = FALSE;
     for (guint i = 0; i < gpus->len && !any; i++) {
-        any = strcmp(((const PcGpu *)g_ptr_array_index(gpus, i))->vendor, "NVIDIA") == 0;
+        any = strcmp(((const PcmonGpu *)g_ptr_array_index(gpus, i))->vendor, "NVIDIA") == 0;
     }
     if (!any) {
         return;
     }
-    GHashTable *smi = (GHashTable *)pc_nvidia_cache_get(r->smi);
+    GHashTable *smi = (GHashTable *)pcmon_nvidia_cache_get(r->smi);
     for (guint i = 0; i < gpus->len; i++) {
-        PcGpu *gpu = g_ptr_array_index(gpus, i);
-        const PcNvidiaGpu *s = gpu->slot != NULL ? g_hash_table_lookup(smi, gpu->slot) : NULL;
+        PcmonGpu *gpu = g_ptr_array_index(gpus, i);
+        const PcmonNvidiaGpu *s = gpu->slot != NULL ? g_hash_table_lookup(smi, gpu->slot) : NULL;
         if (s != NULL) {
             apply_nvidia(gpu, s);
         }
     }
 }
 
-GPtrArray *pc_gpu_reader_read(PcGpuReader *reader, GHashTable *devs) {
-    GPtrArray *gpus = g_ptr_array_new_with_free_func((GDestroyNotify)pc_gpu_free);
+GPtrArray *pcmon_gpu_reader_read(PcmonGpuReader *reader, GHashTable *devs) {
+    GPtrArray *gpus = g_ptr_array_new_with_free_func((GDestroyNotify)pcmon_gpu_free);
     char *drm = g_build_filename(reader->sys, "class", "drm", NULL);
-    GPtrArray *cards = pc_glob_dir(drm, "card*");
+    GPtrArray *cards = pcmon_glob_dir(drm, "card*");
     g_free(drm);
     for (guint i = 0; i < cards->len; i++) {
         const char *card = g_ptr_array_index(cards, i);
@@ -283,13 +284,13 @@ GPtrArray *pc_gpu_reader_read(PcGpuReader *reader, GHashTable *devs) {
             continue;
         }
         char *dev = NULL;
-        PcGpu *gpu = read_card(reader, card, &dev);
+        PcmonGpu *gpu = read_card(reader, card, &dev);
         if (gpu == NULL) {
             continue;
         }
         g_ptr_array_add(gpus, gpu);
         if (devs != NULL) {
-            g_hash_table_add(devs, pc_realpath(dev));
+            g_hash_table_add(devs, pcmon_realpath(dev));
         }
         g_free(dev);
     }

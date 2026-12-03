@@ -34,7 +34,7 @@ static char *machine_state(void) {
     g_file_get_contents("/proc/swaps", &swaps, NULL, NULL);
     char *state = g_strdup_printf("%s|%s|%d", swappiness != NULL ? swappiness : "?",
                                   swaps != NULL ? swaps : "?",
-                                  g_file_test(PC_SWAPPINESS_CONF, G_FILE_TEST_EXISTS));
+                                  g_file_test(PCMON_SWAPPINESS_CONF, G_FILE_TEST_EXISTS));
     g_free(swappiness);
     g_free(swaps);
     return state;

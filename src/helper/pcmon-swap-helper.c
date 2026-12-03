@@ -7,13 +7,13 @@
 //   pcmon-swap-helper swappiness N [--persist|--no-persist]
 //
 // move-to-ram re-reads /proc/meminfo and refuses unless the swapped-out data still fits in RAM
-// (pc_swap_plan). Then, one area of /proc/swaps at a time, highest priority first, it calls
+// (pcmon_swap_plan). Then, one area of /proc/swaps at a time, highest priority first, it calls
 // swapoff(2), which pulls the area's pages into RAM, and swapon(2) with the area's priority.
 // It checks the rule again before each further area and stops if memory has filled up. It never
 // uses swapoff -a / swapon -a: zram and other areas outside fstab would not come back.
 //
 // swappiness (set_swappiness.c) writes N (0-200, decimal, at most 3 digits) to
-// /proc/sys/vm/swappiness. Then --persist writes PC_SWAPPINESS_CONF (temporary file, fsync,
+// /proc/sys/vm/swappiness. Then --persist writes PCMON_SWAPPINESS_CONF (temporary file, fsync,
 // rename) and --no-persist removes it; with neither, the file is left alone.
 //
 // Exit status:
@@ -123,30 +123,30 @@ static char *read_proc(const char *path) {
 }
 
 // Reads /proc/meminfo and applies the rule. FALSE (after a message) when it cannot be read.
-static bool read_plan(PcSwapPlan *plan) {
+static bool read_plan(PcmonSwapPlan *plan) {
     char *text = read_proc(MEMINFO_PATH);
     if (text == NULL) {
         say("cannot read %s: %s", MEMINFO_PATH, strerror(errno));
         return false;
     }
-    PcMeminfo info = pc_meminfo_parse(text);
+    PcmonMeminfo info = pcmon_meminfo_parse(text);
     free(text);
-    *plan = pc_swap_plan(&info);
+    *plan = pcmon_swap_plan(&info);
     return true;
 }
 
-static int plan_status(const PcSwapPlan *plan) {
-    return plan->verdict == PC_SWAP_UNKNOWN ? EXIT_FAILED : EXIT_NO_FIT;
+static int plan_status(const PcmonSwapPlan *plan) {
+    return plan->verdict == PCMON_SWAP_UNKNOWN ? EXIT_FAILED : EXIT_NO_FIT;
 }
 
 // The active areas, or -1 after a message.
-static int read_areas(PcSwapArea *areas) {
+static int read_areas(PcmonSwapArea *areas) {
     char *text = read_proc(SWAPS_PATH);
     if (text == NULL) {
         say("cannot read %s: %s", SWAPS_PATH, strerror(errno));
         return -1;
     }
-    int count = pc_swaps_parse(text, areas, PC_SWAP_AREAS_MAX);
+    int count = pcmon_swaps_parse(text, areas, PCMON_SWAP_AREAS_MAX);
     free(text);
     if (count < 0) {
         say("cannot understand %s", SWAPS_PATH);
@@ -156,7 +156,7 @@ static int read_areas(PcSwapArea *areas) {
 
 // 1 when path is listed in /proc/swaps, 0 when not, -1 when that cannot be told.
 static int is_active(const char *path) {
-    static PcSwapArea areas[PC_SWAP_AREAS_MAX];
+    static PcmonSwapArea areas[PCMON_SWAP_AREAS_MAX];
     int count = read_areas(areas);
     for (int i = 0; i < count; i++) {
         if (strcmp(areas[i].path, path) == 0) {
@@ -167,8 +167,8 @@ static int is_active(const char *path) {
 }
 
 // Turns one area off, which moves its pages into RAM, and on again with its old priority.
-static int cycle(const PcSwapArea *area) {
-    int flags = pc_swap_area_flags(area);
+static int cycle(const PcmonSwapArea *area) {
+    int flags = pcmon_swap_area_flags(area);
     if (swapoff(area->path) != 0) {
         say("could not empty %s: %s", area->path, strerror(errno));
         // A failed swapoff leaves the area on; make sure of that.
@@ -194,16 +194,16 @@ static int cycle(const PcSwapArea *area) {
 
 static int move_to_ram(void) {
     char why[160];
-    PcSwapPlan plan;
+    PcmonSwapPlan plan;
     if (!read_plan(&plan)) {
         return EXIT_FAILED;
     }
-    if (plan.verdict != PC_SWAP_FITS) {
-        pc_swap_plan_describe(&plan, why, sizeof why);
+    if (plan.verdict != PCMON_SWAP_FITS) {
+        pcmon_swap_plan_describe(&plan, why, sizeof why);
         say("%s", why);
         return plan_status(&plan);
     }
-    static PcSwapArea areas[PC_SWAP_AREAS_MAX];
+    static PcmonSwapArea areas[PCMON_SWAP_AREAS_MAX];
     int count = read_areas(areas);
     if (count < 0) {
         return EXIT_FAILED;
@@ -212,19 +212,19 @@ static int move_to_ram(void) {
         say("no swap area is active");
         return EXIT_NO_FIT;
     }
-    int order[PC_SWAP_AREAS_MAX];
-    pc_swaps_order(areas, count, order);
+    int order[PCMON_SWAP_AREAS_MAX];
+    pcmon_swaps_order(areas, count, order);
     for (int k = 0; k < count; k++) {
-        const PcSwapArea *area = &areas[order[k]];
+        const PcmonSwapArea *area = &areas[order[k]];
         if (k > 0) { // memory may have filled up while the last area was emptied
             if (!read_plan(&plan)) {
                 return EXIT_FAILED;
             }
-            if (plan.verdict == PC_SWAP_NOTHING) {
+            if (plan.verdict == PCMON_SWAP_NOTHING) {
                 return EXIT_OK; // the areas left hold nothing that RAM does not
             }
-            if (plan.verdict != PC_SWAP_FITS) {
-                pc_swap_plan_describe(&plan, why, sizeof why);
+            if (plan.verdict != PCMON_SWAP_FITS) {
+                pcmon_swap_plan_describe(&plan, why, sizeof why);
                 say("stopped after %d of %d swap areas: %s", k, count, why);
                 return plan_status(&plan);
             }
@@ -245,7 +245,7 @@ int main(int argc, char **argv) {
     if (argc == 2 && strcmp(argv[1], "move-to-ram") == 0) {
         command = MOVE;
     } else if ((argc == 3 || argc == 4) && strcmp(argv[1], "swappiness") == 0 &&
-               pc_swappiness_parse(argv[2], &value)) {
+               pcmon_swappiness_parse(argv[2], &value)) {
         if (argc == 3) {
             command = SWAPPINESS;
         } else if (strcmp(argv[3], "--persist") == 0) {

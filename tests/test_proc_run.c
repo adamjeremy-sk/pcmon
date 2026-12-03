@@ -14,7 +14,7 @@
 static char *run_sh(const char *script, int timeout_ms, gint64 *elapsed_us) {
     char *argv[] = {"sh", "-c", (char *)script, NULL};
     gint64 start = g_get_monotonic_time();
-    char *out = pc_run_capture(argv, timeout_ms);
+    char *out = pcmon_run_capture(argv, timeout_ms);
     if (elapsed_us != NULL) {
         *elapsed_us = g_get_monotonic_time() - start;
     }
@@ -66,7 +66,7 @@ static void test_closed_output_still_times_out(void) {
 
 static void test_missing_program_is_null(void) {
     char *argv[] = {"pcmon-test-no-such-program", NULL};
-    g_assert_null(pc_run_capture(argv, 5000));
+    g_assert_null(pcmon_run_capture(argv, 5000));
 }
 
 int main(int argc, char **argv) {

@@ -92,7 +92,7 @@ static const Entry kEntries[] = {
     FILE_("proc/sys/vm/swappiness", "60\n"),
 };
 
-gboolean pc_fixture_write(const char *root, const char *relative, const char *content) {
+gboolean pcmon_fixture_write(const char *root, const char *relative, const char *content) {
     char *path = g_build_filename(root, relative, NULL);
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0755);
@@ -102,7 +102,7 @@ gboolean pc_fixture_write(const char *root, const char *relative, const char *co
     return ok;
 }
 
-gboolean pc_fixture_link(const char *root, const char *relative, const char *target) {
+gboolean pcmon_fixture_link(const char *root, const char *relative, const char *target) {
     char *path = g_build_filename(root, relative, NULL);
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0755);
@@ -113,7 +113,7 @@ gboolean pc_fixture_link(const char *root, const char *relative, const char *tar
     return ok;
 }
 
-gboolean pc_fixture_build(const char *root) {
+gboolean pcmon_fixture_build(const char *root) {
     // The links to directories come after the directories they point into exist, so write the
     // plain files first and the links second.
     for (int pass = 0; pass < 2; pass++) {
@@ -122,8 +122,8 @@ gboolean pc_fixture_build(const char *root) {
             if (e->is_link != (pass == 1)) {
                 continue;
             }
-            gboolean ok = e->is_link ? pc_fixture_link(root, e->path, e->content)
-                                     : pc_fixture_write(root, e->path, e->content);
+            gboolean ok = e->is_link ? pcmon_fixture_link(root, e->path, e->content)
+                                     : pcmon_fixture_write(root, e->path, e->content);
             if (!ok) {
                 return FALSE;
             }
@@ -132,16 +132,16 @@ gboolean pc_fixture_build(const char *root) {
     return TRUE;
 }
 
-char *pc_fixture_make(void) {
+char *pcmon_fixture_make(void) {
     char *root = g_dir_make_tmp("pcmon-fixture-XXXXXX", NULL);
-    if (root != NULL && !pc_fixture_build(root)) {
+    if (root != NULL && !pcmon_fixture_build(root)) {
         g_free(root);
         return NULL;
     }
     return root;
 }
 
-void pc_fixture_remove(char *root) {
+void pcmon_fixture_remove(char *root) {
     if (root == NULL) {
         return;
     }
@@ -150,21 +150,21 @@ void pc_fixture_remove(char *root) {
     g_free(root);
 }
 
-char *pc_fixture_load(const char *capture_file) {
+char *pcmon_fixture_load(const char *capture_file) {
     char *root = g_dir_make_tmp("pcmon-capture-XXXXXX", NULL);
     GError *error = NULL;
-    if (root != NULL && !pc_capture_load(capture_file, root, &error)) {
+    if (root != NULL && !pcmon_capture_load(capture_file, root, &error)) {
         g_printerr("%s\n", error->message);
         g_error_free(error);
-        pc_fixture_remove(root);
+        pcmon_fixture_remove(root);
         return NULL;
     }
     return root;
 }
 
-char *pc_fixture_load_machine(const char *name) {
+char *pcmon_fixture_load_machine(const char *name) {
     char *path = g_build_filename(PCMON_TEST_MACHINES, name, NULL);
-    char *root = pc_fixture_load(path);
+    char *root = pcmon_fixture_load(path);
     g_free(path);
     return root;
 }

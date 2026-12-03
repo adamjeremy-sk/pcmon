@@ -15,12 +15,12 @@
 #define HELPER_TIMEOUT_MS 2000 // as gpu.c and nvidia.c use
 
 typedef struct {
-    PcCapTree *tree;
+    PcmonCapTree *tree;
     GPtrArray *slots; // PCI slots of the GPUs, for lspci
     gboolean nvidia;  // a GPU has NVIDIA's vendor id
 } Capture;
 
-// N of "fanN_input", as pc_hwmon_fans reads it; -1 when the name is not of that form.
+// N of "fanN_input", as pcmon_hwmon_fans reads it; -1 when the name is not of that form.
 static int fan_index(const char *name) {
     const char *digits = name + strlen("fan");
     char *end = NULL;
@@ -28,32 +28,32 @@ static int fan_index(const char *name) {
     return g_ascii_isdigit(digits[0]) && strcmp(end, "_input") == 0 && n <= G_MAXINT ? (int)n : -1;
 }
 
-// What pc_hwmon_temps, pc_hwmon_fans and the fan ids read in the hwmon folder at rel.
-static void capture_hwmon(PcCapTree *t, const char *rel) {
+// What pcmon_hwmon_temps, pcmon_hwmon_fans and the fan ids read in the hwmon folder at rel.
+static void capture_hwmon(PcmonCapTree *t, const char *rel) {
     static const char *const kTempFiles[] = {"_label", "_crit", "_max"};
-    pc_captree_file_in(t, rel, "name");
-    GPtrArray *temps = pc_captree_glob(t, rel, "temp*_input");
+    pcmon_captree_file_in(t, rel, "name");
+    GPtrArray *temps = pcmon_captree_glob(t, rel, "temp*_input");
     for (guint i = 0; i < temps->len; i++) {
         const char *input = g_ptr_array_index(temps, i);
-        pc_captree_file(t, input);
+        pcmon_captree_file(t, input);
         char *folder = g_path_get_dirname(input);
         for (gsize k = 0; k < G_N_ELEMENTS(kTempFiles); k++) {
-            char *name = g_strdup_printf("temp%d%s", pc_tail_number(input), kTempFiles[k]);
-            pc_captree_file_in(t, folder, name);
+            char *name = g_strdup_printf("temp%d%s", pcmon_tail_number(input), kTempFiles[k]);
+            pcmon_captree_file_in(t, folder, name);
             g_free(name);
         }
         g_free(folder);
     }
     g_ptr_array_unref(temps);
-    GPtrArray *fans = pc_captree_glob(t, rel, "fan*_input");
+    GPtrArray *fans = pcmon_captree_glob(t, rel, "fan*_input");
     for (guint i = 0; i < fans->len; i++) {
         const char *input = g_ptr_array_index(fans, i);
-        pc_captree_file(t, input);
+        pcmon_captree_file(t, input);
         char *base = g_path_get_basename(input);
         if (fan_index(base) >= 0) {
             char *folder = g_path_get_dirname(input);
             char *name = g_strdup_printf("fan%d_label", fan_index(base));
-            pc_captree_file_in(t, folder, name);
+            pcmon_captree_file_in(t, folder, name);
             g_free(name);
             g_free(folder);
         }
@@ -61,7 +61,7 @@ static void capture_hwmon(PcCapTree *t, const char *rel) {
     }
     g_ptr_array_unref(fans);
     char *device = g_build_filename(rel, "device", NULL);
-    g_free(pc_captree_real_path(t, device)); // records the link
+    g_free(pcmon_captree_real_path(t, device)); // records the link
     g_free(device);
 }
 
@@ -79,12 +79,12 @@ static gboolean is_card_name(const char *name) {
 }
 
 // Notes the PCI slot (from uevent) and the vendor of a GPU, for lspci and nvidia-smi.
-static void note_gpu(Capture *c, const PcRecord *vendor, const PcRecord *uevent) {
-    if (vendor != NULL && vendor->kind == PC_REC_FILE &&
+static void note_gpu(Capture *c, const PcmonRecord *vendor, const PcmonRecord *uevent) {
+    if (vendor != NULL && vendor->kind == PCMON_REC_FILE &&
         g_ascii_strncasecmp(vendor->data->str, "0x10de", 6) == 0) {
         c->nvidia = TRUE;
     }
-    if (uevent == NULL || uevent->kind != PC_REC_FILE) {
+    if (uevent == NULL || uevent->kind != PCMON_REC_FILE) {
         return;
     }
     char **lines = g_strsplit(uevent->data->str, "\n", -1);
@@ -108,21 +108,21 @@ static void note_gpu(Capture *c, const PcRecord *vendor, const PcRecord *uevent)
     g_strfreev(lines);
 }
 
-// What pc_gpu_reader_read reads for the card at rel.
+// What pcmon_gpu_reader_read reads for the card at rel.
 static void capture_card(Capture *c, const char *rel) {
     static const char *const kFiles[] = {"product_name", "mem_info_vram_used",
                                          "mem_info_vram_total", "gpu_busy_percent"};
-    g_free(pc_captree_real_path(c->tree, rel)); // records the card's link
+    g_free(pcmon_captree_real_path(c->tree, rel)); // records the card's link
     char *dev = g_build_filename(rel, "device", NULL);
-    char *real = pc_captree_real_path(c->tree, dev);
+    char *real = pcmon_captree_real_path(c->tree, dev);
     if (real != NULL) {
-        PcRecord *vendor = pc_captree_file_in(c->tree, real, "vendor");
-        PcRecord *uevent = pc_captree_file_in(c->tree, real, "uevent");
+        PcmonRecord *vendor = pcmon_captree_file_in(c->tree, real, "vendor");
+        PcmonRecord *uevent = pcmon_captree_file_in(c->tree, real, "uevent");
         for (gsize i = 0; i < G_N_ELEMENTS(kFiles); i++) {
-            pc_captree_file_in(c->tree, real, kFiles[i]);
+            pcmon_captree_file_in(c->tree, real, kFiles[i]);
         }
         char *hwmon = g_build_filename(real, "hwmon", NULL);
-        GPtrArray *dirs = pc_captree_glob(c->tree, hwmon, "hwmon*");
+        GPtrArray *dirs = pcmon_captree_glob(c->tree, hwmon, "hwmon*");
         for (guint i = 0; i < dirs->len; i++) {
             capture_hwmon(c->tree, g_ptr_array_index(dirs, i));
         }
@@ -134,7 +134,7 @@ static void capture_card(Capture *c, const char *rel) {
     g_free(dev);
 }
 
-// Records every hwmon chip, GPU and thermal zone, in pc_glob_dir's order.
+// Records every hwmon chip, GPU and thermal zone, in pcmon_glob_dir's order.
 static void capture_sys(Capture *c, const char *root) {
     static const struct {
         const char *comment, *folder, *pattern;
@@ -144,9 +144,9 @@ static void capture_sys(Capture *c, const char *root) {
         {"thermal zones", "sys/class/thermal", "thermal_zone*"},
     };
     for (gsize k = 0; k < G_N_ELEMENTS(kClasses); k++) {
-        pc_captree_add(c->tree, PC_REC_COMMENT, kClasses[k].comment, NULL, 0);
+        pcmon_captree_add(c->tree, PCMON_REC_COMMENT, kClasses[k].comment, NULL, 0);
         char *full = g_build_filename(root, kClasses[k].folder, NULL);
-        GPtrArray *found = pc_glob_dir(full, kClasses[k].pattern);
+        GPtrArray *found = pcmon_glob_dir(full, kClasses[k].pattern);
         for (guint i = 0; i < found->len; i++) {
             char *name = g_path_get_basename(g_ptr_array_index(found, i));
             char *rel = g_build_filename(kClasses[k].folder, name, NULL);
@@ -155,8 +155,8 @@ static void capture_sys(Capture *c, const char *root) {
             } else if (k == 1 && is_card_name(name)) {
                 capture_card(c, rel);
             } else if (k == 2) {
-                pc_captree_file_in(c->tree, rel, "type");
-                pc_captree_file_in(c->tree, rel, "temp");
+                pcmon_captree_file_in(c->tree, rel, "type");
+                pcmon_captree_file_in(c->tree, rel, "temp");
             }
             g_free(rel);
             g_free(name);
@@ -167,8 +167,8 @@ static void capture_sys(Capture *c, const char *root) {
 }
 
 // Keeps only the first line of a file record that starts with prefix; empty when none does.
-static void keep_line(PcRecord *r, const char *prefix) {
-    if (r == NULL || r->kind != PC_REC_FILE) {
+static void keep_line(PcmonRecord *r, const char *prefix) {
+    if (r == NULL || r->kind != PCMON_REC_FILE) {
         return;
     }
     const char *start = r->data->str;
@@ -183,20 +183,20 @@ static void keep_line(PcRecord *r, const char *prefix) {
     g_string_truncate(r->data, keep);
 }
 
-static void capture_proc(PcCapTree *t) {
-    pc_captree_add(t, PC_REC_COMMENT,
-                   "/proc: stat keeps only its \"cpu \" line, cpuinfo only its first "
-                   "\"model name\" line",
-                   NULL, 0);
-    keep_line(pc_captree_file(t, "proc/stat"), "cpu ");
-    keep_line(pc_captree_file(t, "proc/cpuinfo"), "model name");
-    pc_captree_file(t, "proc/meminfo");
-    pc_captree_file(t, "proc/swaps");
-    pc_captree_file(t, "proc/sys/vm/swappiness");
+static void capture_proc(PcmonCapTree *t) {
+    pcmon_captree_add(t, PCMON_REC_COMMENT,
+                      "/proc: stat keeps only its \"cpu \" line, cpuinfo only its first "
+                      "\"model name\" line",
+                      NULL, 0);
+    keep_line(pcmon_captree_file(t, "proc/stat"), "cpu ");
+    keep_line(pcmon_captree_file(t, "proc/cpuinfo"), "model name");
+    pcmon_captree_file(t, "proc/meminfo");
+    pcmon_captree_file(t, "proc/swaps");
+    pcmon_captree_file(t, "proc/sys/vm/swappiness");
 }
 
 // Runs a helper program and records what it printed as the extra block name.
-static void capture_helper(PcCapTree *t, const char *name, const char *program, char **args) {
+static void capture_helper(PcmonCapTree *t, const char *name, const char *program, char **args) {
     char *path = g_find_program_in_path(program);
     char *out = NULL;
     if (path != NULL) {
@@ -206,7 +206,7 @@ static void capture_helper(PcCapTree *t, const char *name, const char *program, 
             g_ptr_array_add(argv, *a);
         }
         g_ptr_array_add(argv, NULL);
-        out = pc_run_capture((char *const *)argv->pdata, HELPER_TIMEOUT_MS);
+        out = pcmon_run_capture((char *const *)argv->pdata, HELPER_TIMEOUT_MS);
         g_ptr_array_unref(argv);
     }
     char *shown = g_strjoinv(" ", args);
@@ -214,9 +214,9 @@ static void capture_helper(PcCapTree *t, const char *name, const char *program, 
                                     path == NULL  ? ": not installed"
                                     : out == NULL ? ": failed or timed out"
                                                   : "");
-    pc_captree_add(t, PC_REC_COMMENT, comment, NULL, 0);
+    pcmon_captree_add(t, PCMON_REC_COMMENT, comment, NULL, 0);
     if (out != NULL) {
-        pc_captree_add(t, PC_REC_EXTRA, name, out, -1);
+        pcmon_captree_add(t, PCMON_REC_EXTRA, name, out, -1);
     }
     g_free(comment);
     g_free(shown);
@@ -225,8 +225,8 @@ static void capture_helper(PcCapTree *t, const char *name, const char *program, 
 }
 
 static void capture_helpers(Capture *c) {
-    pc_captree_add(c->tree, PC_REC_COMMENT,
-                   "helper programs (pcmon reads these only on the real machine)", NULL, 0);
+    pcmon_captree_add(c->tree, PCMON_REC_COMMENT,
+                      "helper programs (pcmon reads these only on the real machine)", NULL, 0);
     for (guint i = 0; i < c->slots->len; i++) {
         char *slot = g_ptr_array_index(c->slots, i);
         char *name = g_strconcat("lspci:", slot, NULL);
@@ -235,33 +235,33 @@ static void capture_helpers(Capture *c) {
         g_free(name);
     }
     if (c->nvidia) {
-        char *args[] = {"--query-gpu=" PC_SMI_QUERY, "--format=csv,noheader,nounits", NULL};
+        char *args[] = {"--query-gpu=" PCMON_SMI_QUERY, "--format=csv,noheader,nounits", NULL};
         capture_helper(c->tree, "nvidia-smi", "nvidia-smi", args);
     }
 }
 
-gboolean pc_capture_write(const char *root, const char *file, GError **error) {
-    Capture c = {pc_captree_new(root, error), NULL, FALSE};
+gboolean pcmon_capture_write(const char *root, const char *file, GError **error) {
+    Capture c = {pcmon_captree_new(root, error), NULL, FALSE};
     if (c.tree == NULL) {
         return FALSE;
     }
     c.slots = g_ptr_array_new_with_free_func(g_free);
-    pc_captree_add(c.tree, PC_REC_COMMENT,
-                   "The sensor files pcmon reads on one machine, made by pcmon " PCMON_VERSION
-                   " (pcmon-sensors --capture).",
-                   NULL, 0);
-    pc_captree_add(c.tree, PC_REC_COMMENT,
-                   "\"pcmon-sensors --load FILE DIR\" makes a folder of it again. "
-                   "Format: src/core/capture.h.",
-                   NULL, 0);
+    pcmon_captree_add(c.tree, PCMON_REC_COMMENT,
+                      "The sensor files pcmon reads on one machine, made by pcmon " PCMON_VERSION
+                      " (pcmon-sensors --capture).",
+                      NULL, 0);
+    pcmon_captree_add(c.tree, PCMON_REC_COMMENT,
+                      "\"pcmon-sensors --load FILE DIR\" makes a folder of it again. "
+                      "Format: src/core/capture.h.",
+                      NULL, 0);
     capture_proc(c.tree);
     capture_sys(&c, root);
     // lspci and nvidia-smi describe the real machine, so they run only when root is "/".
     if (g_strcmp0(root, "/") == 0) {
         capture_helpers(&c);
     }
-    GPtrArray *records = pc_captree_finish(c.tree);
-    GString *text = pc_capture_text_build(records);
+    GPtrArray *records = pcmon_captree_finish(c.tree);
+    GString *text = pcmon_capture_text_build(records);
     gboolean ok = g_file_set_contents(file, text->str, (gssize)text->len, error);
     g_string_free(text, TRUE);
     g_ptr_array_unref(records);

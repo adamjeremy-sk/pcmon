@@ -16,14 +16,14 @@
 #define MAX_FILE_BYTES (16 * 1024 * 1024) // far more than any file pcmon reads
 #define MAX_LINKS 40                      // links followed for one path, as the kernel allows
 
-struct PcCapTree {
+struct PcmonCapTree {
     char *root;          // real path of the captured root
-    GPtrArray *records;  // PcRecord*, in the order they were made
+    GPtrArray *records;  // PcmonRecord*, in the order they were made
     GHashTable *by_path; // path -> its record (borrowed), so nothing is recorded twice
     int links;           // links followed for the current path
 };
 
-PcCapTree *pc_captree_new(const char *root, GError **error) {
+PcmonCapTree *pcmon_captree_new(const char *root, GError **error) {
     char *real = realpath(root, NULL);
     if (real == NULL || !g_file_test(real, G_FILE_TEST_IS_DIR)) {
         int err = real == NULL ? errno : ENOTDIR;
@@ -32,34 +32,34 @@ PcCapTree *pc_captree_new(const char *root, GError **error) {
         free(real);
         return NULL;
     }
-    PcCapTree *t = g_new0(PcCapTree, 1);
+    PcmonCapTree *t = g_new0(PcmonCapTree, 1);
     t->root = g_strdup(real);
     free(real);
-    t->records = pc_record_array_new();
+    t->records = pcmon_record_array_new();
     t->by_path = g_hash_table_new(g_str_hash, g_str_equal);
     return t;
 }
 
-PcRecord *pc_captree_add(PcCapTree *tree, PcRecordKind kind, const char *path, const char *data,
-                         gssize len) {
-    PcRecord *r = pc_record_new(kind, path, data, len);
+PcmonRecord *pcmon_captree_add(PcmonCapTree *tree, PcmonRecordKind kind, const char *path,
+                               const char *data, gssize len) {
+    PcmonRecord *r = pcmon_record_new(kind, path, data, len);
     g_ptr_array_add(tree->records, r);
-    if (kind != PC_REC_COMMENT && kind != PC_REC_EXTRA) {
+    if (kind != PCMON_REC_COMMENT && kind != PCMON_REC_EXTRA) {
         g_hash_table_insert(tree->by_path, r->path, r);
     }
     return r;
 }
 
-GPtrArray *pc_captree_finish(PcCapTree *tree) {
+GPtrArray *pcmon_captree_finish(PcmonCapTree *tree) {
     GPtrArray *records = tree->records;
     for (guint i = 0; i < records->len;) {
-        const PcRecord *r = g_ptr_array_index(records, i);
+        const PcmonRecord *r = g_ptr_array_index(records, i);
         gboolean inside = FALSE;
-        if (r->kind == PC_REC_DIR) {
+        if (r->kind == PCMON_REC_DIR) {
             char *prefix = g_strconcat(r->path, "/", NULL);
             for (guint k = 0; k < records->len && !inside; k++) {
-                const PcRecord *o = g_ptr_array_index(records, k);
-                inside = o->kind != PC_REC_COMMENT && o->kind != PC_REC_EXTRA &&
+                const PcmonRecord *o = g_ptr_array_index(records, k);
+                inside = o->kind != PCMON_REC_COMMENT && o->kind != PCMON_REC_EXTRA &&
                          g_str_has_prefix(o->path, prefix);
             }
             g_free(prefix);
@@ -109,17 +109,17 @@ static char *relative_target(const char *path, const char *dest) {
 }
 
 // Whether rel (relative to the root, holding no links) is a folder.
-static gboolean is_dir(const PcCapTree *t, const char *rel) {
+static gboolean is_dir(const PcmonCapTree *t, const char *rel) {
     char *full = g_build_filename(t->root, rel, NULL);
     gboolean dir = g_file_test(full, G_FILE_TEST_IS_DIR);
     g_free(full);
     return dir;
 }
 
-static char *resolve(PcCapTree *t, const char *rel);
+static char *resolve(PcmonCapTree *t, const char *rel);
 
 // Where the link at here (relative to the root) with this target leads, or NULL.
-static char *destination(PcCapTree *t, const char *here, const char *target) {
+static char *destination(PcmonCapTree *t, const char *here, const char *target) {
     if (!g_path_is_absolute(target)) {
         char *folder = g_path_get_dirname(here);
         char *joined = g_build_filename(folder, target, NULL);
@@ -135,7 +135,7 @@ static char *destination(PcCapTree *t, const char *here, const char *target) {
 
 // When the last part of real is a link: records it and replaces real by where it leads.
 // FALSE when that is nowhere usable.
-static gboolean follow(PcCapTree *t, GPtrArray *real) {
+static gboolean follow(PcmonCapTree *t, GPtrArray *real) {
     char *here = join(real);
     char *full = g_build_filename(t->root, here, NULL);
     struct stat st;
@@ -146,12 +146,12 @@ static gboolean follow(PcCapTree *t, GPtrArray *real) {
         ok = dest != NULL;
         if (ok && !g_hash_table_contains(t->by_path, here)) {
             // The kernel's own text is kept when it is in the safe form, else the shortest one.
-            char *text =
-                pc_capture_target_ok(here, target) ? g_strdup(target) : relative_target(here, dest);
-            pc_captree_add(t, PC_REC_LINK, here, text, -1);
+            char *text = pcmon_capture_target_ok(here, target) ? g_strdup(target)
+                                                               : relative_target(here, dest);
+            pcmon_captree_add(t, PCMON_REC_LINK, here, text, -1);
             g_free(text);
             if (is_dir(t, dest) && !g_hash_table_contains(t->by_path, dest)) {
-                pc_captree_add(t, PC_REC_DIR, dest, NULL, 0);
+                pcmon_captree_add(t, PCMON_REC_DIR, dest, NULL, 0);
             }
         }
         if (ok) {
@@ -170,7 +170,7 @@ static gboolean follow(PcCapTree *t, GPtrArray *real) {
     return ok;
 }
 
-static char *resolve(PcCapTree *t, const char *rel) {
+static char *resolve(PcmonCapTree *t, const char *rel) {
     GPtrArray *real = g_ptr_array_new_with_free_func(g_free);
     char **parts = g_strsplit(rel, "/", -1);
     gboolean ok = TRUE;
@@ -199,7 +199,7 @@ static char *resolve(PcCapTree *t, const char *rel) {
     return out;
 }
 
-char *pc_captree_real_path(PcCapTree *tree, const char *rel) {
+char *pcmon_captree_real_path(PcmonCapTree *tree, const char *rel) {
     tree->links = 0;
     return resolve(tree, rel);
 }
@@ -252,18 +252,18 @@ static int read_file(const char *path, GString *out) {
     return err;
 }
 
-PcRecord *pc_captree_file(PcCapTree *tree, const char *rel) {
-    char *real = pc_captree_real_path(tree, rel);
-    PcRecord *r = real != NULL ? g_hash_table_lookup(tree->by_path, real) : NULL;
+PcmonRecord *pcmon_captree_file(PcmonCapTree *tree, const char *rel) {
+    char *real = pcmon_captree_real_path(tree, rel);
+    PcmonRecord *r = real != NULL ? g_hash_table_lookup(tree->by_path, real) : NULL;
     if (real != NULL && r == NULL) {
         char *full = g_build_filename(tree->root, real, NULL);
         GString *data = g_string_new(NULL);
         int err = read_file(full, data);
         if (err == 0) {
-            r = pc_captree_add(tree, PC_REC_FILE, real, data->str, (gssize)data->len);
+            r = pcmon_captree_add(tree, PCMON_REC_FILE, real, data->str, (gssize)data->len);
         } else if (err != ENOENT) { // ENOENT: it went away in the meantime
             char *reason = error_name(err);
-            r = pc_captree_add(tree, PC_REC_UNREADABLE, real, reason, -1);
+            r = pcmon_captree_add(tree, PCMON_REC_UNREADABLE, real, reason, -1);
             g_free(reason);
         }
         g_string_free(data, TRUE);
@@ -273,18 +273,18 @@ PcRecord *pc_captree_file(PcCapTree *tree, const char *rel) {
     return r;
 }
 
-PcRecord *pc_captree_file_in(PcCapTree *tree, const char *folder, const char *name) {
+PcmonRecord *pcmon_captree_file_in(PcmonCapTree *tree, const char *folder, const char *name) {
     char *rel = g_build_filename(folder, name, NULL);
-    PcRecord *r = pc_captree_file(tree, rel);
+    PcmonRecord *r = pcmon_captree_file(tree, rel);
     g_free(rel);
     return r;
 }
 
-GPtrArray *pc_captree_glob(PcCapTree *tree, const char *rel, const char *pattern) {
+GPtrArray *pcmon_captree_glob(PcmonCapTree *tree, const char *rel, const char *pattern) {
     GPtrArray *out = g_ptr_array_new_with_free_func(g_free);
-    char *real = pc_captree_real_path(tree, rel);
+    char *real = pcmon_captree_real_path(tree, rel);
     char *full = real != NULL ? g_build_filename(tree->root, real, NULL) : NULL;
-    GPtrArray *found = full != NULL ? pc_glob_dir(full, pattern) : g_ptr_array_new();
+    GPtrArray *found = full != NULL ? pcmon_glob_dir(full, pattern) : g_ptr_array_new();
     for (guint i = 0; i < found->len; i++) {
         char *name = g_path_get_basename(g_ptr_array_index(found, i));
         g_ptr_array_add(out, g_build_filename(real, name, NULL));

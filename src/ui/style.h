@@ -5,4 +5,4 @@
 #pragma once
 
 // Adds the application stylesheet to the default display. Call once, after GTK is initialised.
-void pc_style_install(void);
+void pcmon_style_install(void);

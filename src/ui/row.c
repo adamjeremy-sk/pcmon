@@ -6,11 +6,11 @@
 
 #include "ui/label.h"
 
-PcRow *pc_row_new(const char *name) {
-    PcRow *row = g_new0(PcRow, 1);
+PcmonRow *pcmon_row_new(const char *name) {
+    PcmonRow *row = g_new0(PcmonRow, 1);
     row->box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
     GtkWidget *line = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-    row->name = pc_label_new(name, "name", FALSE, FALSE);
+    row->name = pcmon_label_new(name, "name", FALSE, FALSE);
     gtk_widget_set_hexpand(row->name, TRUE);
     row->value = gtk_label_new("");
     gtk_label_set_xalign(GTK_LABEL(row->value), 1.0f);
@@ -24,7 +24,7 @@ PcRow *pc_row_new(const char *name) {
     return row;
 }
 
-void pc_row_update(PcRow *row, const char *text, double frac, double warn, double crit) {
+void pcmon_row_update(PcmonRow *row, const char *text, double frac, double warn, double crit) {
     gtk_label_set_text(GTK_LABEL(row->value), text);
     if (frac < 0.0) {
         gtk_widget_set_visible(row->bar, FALSE);
@@ -38,6 +38,6 @@ void pc_row_update(PcRow *row, const char *text, double frac, double warn, doubl
     gtk_widget_add_css_class(row->bar, frac >= crit ? "crit" : (frac >= warn ? "warn" : "ok"));
 }
 
-void pc_row_free(PcRow *row) {
+void pcmon_row_free(PcmonRow *row) {
     g_free(row);
 }

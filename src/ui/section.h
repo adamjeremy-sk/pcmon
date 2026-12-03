@@ -13,23 +13,23 @@ typedef struct {
     GtkWidget *title;
     GtkWidget *box;   // holds the rows
     GtkWidget *empty; // shown when no row was reported
-    GHashTable *rows; // key -> PcRow*
-    GHashTable *seen; // keys reported since pc_section_begin
-} PcSection;
+    GHashTable *rows; // key -> PcmonRow*
+    GHashTable *seen; // keys reported since pcmon_section_begin
+} PcmonSection;
 
 // Appends the section to parent. empty_text is what to show when there are no rows.
-PcSection *pc_section_new(GtkBox *parent, const char *title, const char *empty_text);
+PcmonSection *pcmon_section_new(GtkBox *parent, const char *title, const char *empty_text);
 
-// One update round: begin, then pc_section_row for each reading, then finish.
-void pc_section_begin(PcSection *section);
+// One update round: begin, then pcmon_section_row for each reading, then finish.
+void pcmon_section_begin(PcmonSection *section);
 
 // The row for key (created on first use), with its name set. Marks it as seen.
-PcRow *pc_section_row(PcSection *section, const char *key, const char *name);
+PcmonRow *pcmon_section_row(PcmonSection *section, const char *key, const char *name);
 
 // Hides the rows that were not reported and shows the empty text if none were.
-void pc_section_finish(PcSection *section);
+void pcmon_section_finish(PcmonSection *section);
 
 // FALSE when nothing was reported in the last round.
-gboolean pc_section_has_rows(const PcSection *section);
+gboolean pcmon_section_has_rows(const PcmonSection *section);
 
-void pc_section_free(PcSection *section);
+void pcmon_section_free(PcmonSection *section);

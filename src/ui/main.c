@@ -29,13 +29,13 @@ static gint on_handle_local_options(GApplication *app, GVariantDict *options, gp
     (void)app;
     (void)options;
     (void)data;
-    if (!isfinite(option_interval) || option_interval > PC_POLLER_MAX_INTERVAL) {
+    if (!isfinite(option_interval) || option_interval > PCMON_POLLER_MAX_INTERVAL) {
         g_printerr("pcmon: --interval must be a number of seconds up to %.0f (got %g)\n",
-                   PC_POLLER_MAX_INTERVAL, option_interval);
+                   PCMON_POLLER_MAX_INTERVAL, option_interval);
         return 2;
     }
-    if (option_interval < PC_POLLER_MIN_INTERVAL) {
-        option_interval = PC_POLLER_MIN_INTERVAL;
+    if (option_interval < PCMON_POLLER_MIN_INTERVAL) {
+        option_interval = PCMON_POLLER_MIN_INTERVAL;
     }
     return -1;
 }
@@ -48,9 +48,10 @@ static void on_activate(GApplication *app, gpointer data) {
         return;
     }
     gtk_window_set_default_icon_name("pcmon"); // lets the taskbar pair the window with its icon
-    pc_style_install();
-    PcSensors *sensors = pc_sensors_new(option_root != NULL ? option_root : "/");
-    gtk_window_present(GTK_WINDOW(pc_window_new(GTK_APPLICATION(app), sensors, option_interval)));
+    pcmon_style_install();
+    PcmonSensors *sensors = pcmon_sensors_new(option_root != NULL ? option_root : "/");
+    gtk_window_present(
+        GTK_WINDOW(pcmon_window_new(GTK_APPLICATION(app), sensors, option_interval)));
 }
 
 int main(int argc, char **argv) {

@@ -24,7 +24,7 @@
 //                            still show it, so pcmon sees what it saw on the machine.
 //   extra NAME               what a helper program printed, its content as for file: "lspci:SLOT"
 //                            is `lspci -mm -s SLOT` for each GPU, "nvidia-smi" is the query pcmon
-//                            makes (PC_SMI_QUERY). They are written only for captures of "/";
+//                            makes (PCMON_SMI_QUERY). They are written only for captures of "/";
 //                            loading puts them in DIR/extra/NAME, where pcmon itself does not look.
 //
 // PATH is relative to the captured root, starts with sys/ or proc/ and has no empty, "." or ".."
@@ -43,21 +43,21 @@
 // at its real place, so the loaded tree resolves the same way (GPU fans are told from system fans
 // by where the links lead).
 
-#define PC_CAPTURE_ERROR (pc_capture_error_quark())
-GQuark pc_capture_error_quark(void);
+#define PCMON_CAPTURE_ERROR (pcmon_capture_error_quark())
+GQuark pcmon_capture_error_quark(void);
 
 typedef enum {
-    PC_CAPTURE_ERROR_FORMAT,    // the file is not a valid capture
-    PC_CAPTURE_ERROR_NOT_EMPTY, // the folder to load into already holds something
-} PcCaptureError;
+    PCMON_CAPTURE_ERROR_FORMAT,    // the file is not a valid capture
+    PCMON_CAPTURE_ERROR_NOT_EMPTY, // the folder to load into already holds something
+} PcmonCaptureError;
 
 // Writes a capture of the machine under root ("/", or a folder holding sys/ and proc/) to file,
 // replacing it. lspci and nvidia-smi run only when root is "/", nvidia-smi only when an NVIDIA card
 // is present. FALSE with error set when root is not a folder or file cannot be written.
-gboolean pc_capture_write(const char *root, const char *file, GError **error);
+gboolean pcmon_capture_write(const char *root, const char *file, GError **error);
 
 // Makes the tree that the capture in file describes under dir, which is created when missing and
-// must otherwise be empty. pc_sensors_new(dir) then reads what pcmon read on the captured machine.
-// FALSE with error set when the capture is malformed (then nothing is written) or something cannot
-// be made; nothing is ever written outside dir, and never through a link.
-gboolean pc_capture_load(const char *file, const char *dir, GError **error);
+// must otherwise be empty. pcmon_sensors_new(dir) then reads what pcmon read on the captured
+// machine. FALSE with error set when the capture is malformed (then nothing is written) or
+// something cannot be made; nothing is ever written outside dir, and never through a link.
+gboolean pcmon_capture_load(const char *file, const char *dir, GError **error);

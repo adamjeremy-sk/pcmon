@@ -9,7 +9,7 @@
 #include "core/fsread.h"
 #include "core/hwmon.h"
 
-gboolean pc_parse_cpu_times(const char *text, PcCpuTimes *out) {
+gboolean pcmon_parse_cpu_times(const char *text, PcmonCpuTimes *out) {
     if (text == NULL) {
         return FALSE;
     }
@@ -31,7 +31,7 @@ gboolean pc_parse_cpu_times(const char *text, PcCpuTimes *out) {
             if (seen++ == 0) {
                 continue; // the "cpu" word itself
             }
-            if (!pc_parse_int(*f, &values[count])) {
+            if (!pcmon_parse_int(*f, &values[count])) {
                 valid = FALSE;
                 break;
             }
@@ -53,7 +53,7 @@ gboolean pc_parse_cpu_times(const char *text, PcCpuTimes *out) {
     return result;
 }
 
-gboolean pc_cpu_load(const PcCpuTimes *prev, const PcCpuTimes *cur, double *out) {
+gboolean pcmon_cpu_load(const PcmonCpuTimes *prev, const PcmonCpuTimes *cur, double *out) {
     gint64 d_total = cur->total - prev->total;
     gint64 d_idle = cur->idle - prev->idle;
     if (d_total <= 0) {
@@ -64,9 +64,9 @@ gboolean pc_cpu_load(const PcCpuTimes *prev, const PcCpuTimes *cur, double *out)
     return TRUE;
 }
 
-char *pc_cpu_name(const char *proc_root) {
+char *pcmon_cpu_name(const char *proc_root) {
     char *path = g_build_filename(proc_root, "cpuinfo", NULL);
-    char *text = pc_read_text(path);
+    char *text = pcmon_read_text(path);
     g_free(path);
     char *name = g_strdup("");
     if (text != NULL) {
@@ -122,26 +122,26 @@ static gboolean has_preferred_label(const char *label) {
     return found;
 }
 
-static PcTemp *copy_temp(const PcTemp *t) {
-    return pc_temp_new(t->label, t->value, t->crit);
+static PcmonTemp *copy_temp(const PcmonTemp *t) {
+    return pcmon_temp_new(t->label, t->value, t->crit);
 }
 
-PcTemp *pc_cpu_temp(const char *sys_root) {
+PcmonTemp *pcmon_cpu_temp(const char *sys_root) {
     char *hwmon_dir = g_build_filename(sys_root, "class", "hwmon", NULL);
-    GPtrArray *dirs = pc_glob_dir(hwmon_dir, "hwmon*");
+    GPtrArray *dirs = pcmon_glob_dir(hwmon_dir, "hwmon*");
     g_free(hwmon_dir);
-    PcTemp *result = NULL;
+    PcmonTemp *result = NULL;
     for (guint i = 0; i < dirs->len && result == NULL; i++) {
         const char *dir = g_ptr_array_index(dirs, i);
         char *name_path = g_build_filename(dir, "name", NULL);
-        char *name = pc_read_text(name_path);
+        char *name = pcmon_read_text(name_path);
         g_free(name_path);
         if (name != NULL && is_cpu_chip(name)) {
-            GPtrArray *temps = pc_hwmon_temps(dir);
+            GPtrArray *temps = pcmon_hwmon_temps(dir);
             if (temps->len > 0) {
-                const PcTemp *pick = g_ptr_array_index(temps, 0);
+                const PcmonTemp *pick = g_ptr_array_index(temps, 0);
                 for (guint k = 0; k < temps->len; k++) {
-                    const PcTemp *t = g_ptr_array_index(temps, k);
+                    const PcmonTemp *t = g_ptr_array_index(temps, k);
                     if (has_preferred_label(t->label)) {
                         pick = t;
                         break;
@@ -159,19 +159,19 @@ PcTemp *pc_cpu_temp(const char *sys_root) {
     }
 
     char *thermal_dir = g_build_filename(sys_root, "class", "thermal", NULL);
-    GPtrArray *zones = pc_glob_dir(thermal_dir, "thermal_zone*");
+    GPtrArray *zones = pcmon_glob_dir(thermal_dir, "thermal_zone*");
     g_free(thermal_dir);
     for (guint i = 0; i < zones->len && result == NULL; i++) {
         const char *zone = g_ptr_array_index(zones, i);
         char *type_path = g_build_filename(zone, "type", NULL);
-        char *type = pc_read_text(type_path);
+        char *type = pcmon_read_text(type_path);
         g_free(type_path);
         if (g_strcmp0(type, "x86_pkg_temp") == 0 || g_strcmp0(type, "cpu-thermal") == 0 ||
             g_strcmp0(type, "cpu_thermal") == 0) {
             char *temp_path = g_build_filename(zone, "temp", NULL);
             gint64 milli;
-            if (pc_read_int(temp_path, &milli)) {
-                result = pc_temp_new("CPU", milli / 1000.0, pc_none());
+            if (pcmon_read_int(temp_path, &milli)) {
+                result = pcmon_temp_new("CPU", milli / 1000.0, pcmon_none());
             }
             g_free(temp_path);
         }

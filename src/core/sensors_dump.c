@@ -16,13 +16,13 @@ static const char kUsage[] =
     "ROOT is / (the default) or a folder holding sys/ and proc/, such as a loaded capture.\n";
 
 static int print_json(const char *root) {
-    PcSensors *sensors = pc_sensors_new(root);
-    PcSnapshot *snap = pc_sensors_collect(sensors);
-    char *json = pc_snapshot_to_json(snap);
+    PcmonSensors *sensors = pcmon_sensors_new(root);
+    PcmonSnapshot *snap = pcmon_sensors_collect(sensors);
+    char *json = pcmon_snapshot_to_json(snap);
     fputs(json, stdout);
     g_free(json);
-    pc_snapshot_free(snap);
-    pc_sensors_free(sensors);
+    pcmon_snapshot_free(snap);
+    pcmon_sensors_free(sensors);
     return 0;
 }
 
@@ -41,14 +41,14 @@ int main(int argc, char **argv) {
     const char *option = argc > 1 ? argv[1] : "";
     GError *error = NULL;
     if (strcmp(option, "--capture") == 0 && (argc == 3 || argc == 4)) {
-        gboolean ok = pc_capture_write(argc == 4 ? argv[3] : "/", argv[2], &error);
+        gboolean ok = pcmon_capture_write(argc == 4 ? argv[3] : "/", argv[2], &error);
         char *done = g_strdup_printf("wrote %s", argv[2]);
         int status = report(ok, error, done);
         g_free(done);
         return status;
     }
     if (strcmp(option, "--load") == 0 && argc == 4) {
-        gboolean ok = pc_capture_load(argv[2], argv[3], &error);
+        gboolean ok = pcmon_capture_load(argv[2], argv[3], &error);
         char *done = g_strdup_printf("loaded %s into %s; see it with: pcmon-sensors %s", argv[2],
                                      argv[3], argv[3]);
         int status = report(ok, error, done);

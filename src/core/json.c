@@ -64,7 +64,7 @@ static void put_number(GString *out, double v) {
     g_string_append(out, buf);
 }
 
-static void put_opt(GString *out, PcOpt o) {
+static void put_opt(GString *out, PcmonOpt o) {
     if (o.set) {
         put_number(out, o.value);
     } else {
@@ -72,7 +72,7 @@ static void put_opt(GString *out, PcOpt o) {
     }
 }
 
-static void put_temp(GString *out, const PcTemp *t, int depth) {
+static void put_temp(GString *out, const PcmonTemp *t, int depth) {
     g_string_append(out, "{\n");
     indent(out, depth + 1);
     g_string_append(out, "\"label\": ");
@@ -90,7 +90,7 @@ static void put_temp(GString *out, const PcTemp *t, int depth) {
     g_string_append_c(out, '}');
 }
 
-static void put_fan(GString *out, const PcFan *f, int depth) {
+static void put_fan(GString *out, const PcmonFan *f, int depth) {
     g_string_append(out, "{\n");
     indent(out, depth + 1);
     g_string_append(out, "\"label\": ");
@@ -142,7 +142,7 @@ static void put_fans(GString *out, const GPtrArray *fans, int depth) {
     g_string_append_c(out, ']');
 }
 
-static void put_gpu(GString *out, const PcGpu *g, int depth) {
+static void put_gpu(GString *out, const PcmonGpu *g, int depth) {
     g_string_append(out, "{\n");
     indent(out, depth + 1);
     g_string_append(out, "\"name\": ");
@@ -184,7 +184,7 @@ static void put_gpu(GString *out, const PcGpu *g, int depth) {
     g_string_append_c(out, '}');
 }
 
-char *pc_snapshot_to_json(const PcSnapshot *snap) {
+char *pcmon_snapshot_to_json(const PcmonSnapshot *snap) {
     GString *out = g_string_new("{\n  \"cpu\": {\n    \"name\": ");
     put_string(out, snap->cpu.name);
     g_string_append(out, ",\n    \"temp\": ");
@@ -214,7 +214,7 @@ char *pc_snapshot_to_json(const PcSnapshot *snap) {
         g_string_append(out, "{\n    \"swap_total\": ");
         put_opt(out, snap->ram.swap_total);
         g_string_append(out, ",\n    \"swap_used\": ");
-        put_opt(out, pc_ram_swap_used(&snap->ram));
+        put_opt(out, pcmon_ram_swap_used(&snap->ram));
         g_string_append(out, ",\n    \"swap_cached\": ");
         put_opt(out, snap->ram.swap_cached);
         g_string_append(out, ",\n    \"swappiness\": ");

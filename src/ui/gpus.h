@@ -9,13 +9,13 @@
 #include "core/settings.h"
 #include "core/types.h"
 
-typedef struct PcGpus PcGpus;
+typedef struct PcmonGpus PcmonGpus;
 
 // Appends the GPU sections' box and the "No GPU found" line to parent. settings is read at
 // every update (not owned).
-PcGpus *pc_gpus_new(GtkBox *parent, const PcSettings *settings);
+PcmonGpus *pcmon_gpus_new(GtkBox *parent, const PcmonSettings *settings);
 
-// Draws every GPU of gpus (PcGpu*) and hides the sections of GPUs that are gone.
-void pc_gpus_update(PcGpus *gpus, const GPtrArray *list);
+// Draws every GPU of gpus (PcmonGpu*) and hides the sections of GPUs that are gone.
+void pcmon_gpus_update(PcmonGpus *gpus, const GPtrArray *list);
 
-void pc_gpus_free(PcGpus *gpus);
+void pcmon_gpus_free(PcmonGpus *gpus);

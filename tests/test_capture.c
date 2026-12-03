@@ -15,11 +15,11 @@
 #include "fixture.h"
 
 static char *json_of(const char *root) {
-    PcSensors *sensors = pc_sensors_new(root);
-    PcSnapshot *snap = pc_sensors_collect(sensors);
-    char *json = pc_snapshot_to_json(snap);
-    pc_snapshot_free(snap);
-    pc_sensors_free(sensors);
+    PcmonSensors *sensors = pcmon_sensors_new(root);
+    PcmonSnapshot *snap = pcmon_sensors_collect(sensors);
+    char *json = pcmon_snapshot_to_json(snap);
+    pcmon_snapshot_free(snap);
+    pcmon_sensors_free(sensors);
     return json;
 }
 
@@ -30,7 +30,7 @@ static char *capture_of(const char *root) {
     g_assert_cmpint(fd, >=, 0);
     close(fd);
     GError *error = NULL;
-    g_assert_true(pc_capture_write(root, file, &error));
+    g_assert_true(pcmon_capture_write(root, file, &error));
     g_assert_no_error(error);
     return file;
 }
@@ -52,7 +52,7 @@ static char *text_of_capture(const char *root) {
 // Captures root and loads the capture into a new temporary folder.
 static char *round_trip(const char *root) {
     char *file = capture_of(root);
-    char *copy = pc_fixture_load(file);
+    char *copy = pcmon_fixture_load(file);
     g_assert_nonnull(copy);
     g_unlink(file);
     g_free(file);
@@ -75,7 +75,7 @@ static void assert_same_bytes(const char *root_a, const char *root_b, const char
 // The fake machine of the other tests, captured and loaded again, reads exactly the same, and a
 // capture of the loaded tree is the same text.
 static void test_fixture_round_trip(void) {
-    char *root = pc_fixture_make();
+    char *root = pcmon_fixture_make();
     char *copy = round_trip(root);
     char *json = json_of(root);
     char *json_copy = json_of(copy);
@@ -87,8 +87,8 @@ static void test_fixture_round_trip(void) {
     g_free(text_copy);
     g_free(json);
     g_free(json_copy);
-    pc_fixture_remove(copy);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(copy);
+    pcmon_fixture_remove(root);
 }
 
 #define HW "sys/class/hwmon/hwmon0/"
@@ -145,26 +145,26 @@ static void test_odd_contents_round_trip(void) {
     g_free(copied_unreadable);
     g_free(unreadable);
     g_free(text);
-    pc_fixture_remove(copy);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(copy);
+    pcmon_fixture_remove(root);
 }
 
 // The exact text: links at their real place with the kernel's target, "|" lines, the
 // no-newline marker, escaped bytes, and proc/stat and proc/cpuinfo cut down to one line.
 static void test_text_format(void) {
     char *root = g_dir_make_tmp("pcmon-text-XXXXXX", NULL);
-    pc_fixture_link(root, "sys/class/hwmon/hwmon0", "../../devices/platform/x.0/hwmon/hwmon0");
-    pc_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/name", "x");
-    pc_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/fan1_input", "1\n2\n");
-    pc_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/fan1_label", "");
-    pc_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/power1_input", "5\n");
-    pc_fixture_link(root, "sys/devices/platform/x.0/hwmon/hwmon0/device", "../../../x.0");
-    pc_fixture_link(root, "sys/class/drm/card0", "../../devices/odd dev\\x/drm/card0");
-    pc_fixture_link(root, "sys/devices/odd dev\\x/drm/card0/device", "../..");
-    pc_fixture_write(root, "sys/devices/odd dev\\x/vendor", "0x1234\n");
-    pc_fixture_write(root, "sys/class/drm/card0-DP-1/status", "connected\n");
-    pc_fixture_write(root, "proc/stat", "cpu  1 2 3 4\ncpu0 1 2 3 4\nintr 99\n");
-    pc_fixture_write(root, "proc/cpuinfo", "processor\t: 0\nmodel name\t: A\nmodel name\t: B\n");
+    pcmon_fixture_link(root, "sys/class/hwmon/hwmon0", "../../devices/platform/x.0/hwmon/hwmon0");
+    pcmon_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/name", "x");
+    pcmon_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/fan1_input", "1\n2\n");
+    pcmon_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/fan1_label", "");
+    pcmon_fixture_write(root, "sys/devices/platform/x.0/hwmon/hwmon0/power1_input", "5\n");
+    pcmon_fixture_link(root, "sys/devices/platform/x.0/hwmon/hwmon0/device", "../../../x.0");
+    pcmon_fixture_link(root, "sys/class/drm/card0", "../../devices/odd dev\\x/drm/card0");
+    pcmon_fixture_link(root, "sys/devices/odd dev\\x/drm/card0/device", "../..");
+    pcmon_fixture_write(root, "sys/devices/odd dev\\x/vendor", "0x1234\n");
+    pcmon_fixture_write(root, "sys/class/drm/card0-DP-1/status", "connected\n");
+    pcmon_fixture_write(root, "proc/stat", "cpu  1 2 3 4\ncpu0 1 2 3 4\nintr 99\n");
+    pcmon_fixture_write(root, "proc/cpuinfo", "processor\t: 0\nmodel name\t: A\nmodel name\t: B\n");
     char *text = text_of_capture(root);
     g_assert_true(g_str_has_prefix(text, "pcmon-capture 1\n# "));
     g_assert_nonnull(strstr(text, "made by pcmon "));
@@ -189,7 +189,7 @@ static void test_text_format(void) {
     g_assert_null(strstr(text, "intr"));
     g_assert_null(strstr(text, "\nextra ")); // helper programs run only for "/"
     g_free(text);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(root);
 }
 
 // Links in odd forms are written in the safe form; links that lead out of the tree or nowhere
@@ -199,19 +199,19 @@ static void test_links(void) {
     char *real_root = realpath(root, NULL); // an absolute target counts only below the real root
     char *absolute = g_build_filename(real_root, "sys/devices/virtual/thermal/thermal_zone0", NULL);
     free(real_root);
-    pc_fixture_link(root, "sys/class/thermal/thermal_zone0", absolute);
-    pc_fixture_link(root, "sys/class/thermal/thermal_zone1",
-                    "../../devices/./virtual/../virtual/thermal/thermal_zone1");
-    pc_fixture_link(root, "sys/class/thermal/thermal_zone2", "/etc");
-    pc_fixture_link(root, "sys/class/thermal/thermal_zone3", "../../devices/missing");
+    pcmon_fixture_link(root, "sys/class/thermal/thermal_zone0", absolute);
+    pcmon_fixture_link(root, "sys/class/thermal/thermal_zone1",
+                       "../../devices/./virtual/../virtual/thermal/thermal_zone1");
+    pcmon_fixture_link(root, "sys/class/thermal/thermal_zone2", "/etc");
+    pcmon_fixture_link(root, "sys/class/thermal/thermal_zone3", "../../devices/missing");
     for (int i = 0; i < 4; i++) {
         char *type = g_strdup_printf("sys/devices/virtual/thermal/thermal_zone%d/type", i);
-        pc_fixture_write(root, type, "x86_pkg_temp\n");
+        pcmon_fixture_write(root, type, "x86_pkg_temp\n");
         g_free(type);
     }
-    pc_fixture_write(root, "sys/class/hwmon/hwmon0/name", "nct6687\n");
-    pc_fixture_write(root, "sys/class/hwmon/hwmon0/fan1_input", "800\n");
-    pc_fixture_link(root, "sys/class/hwmon/hwmon0/device", "../../../devices/platform/nct.1");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon0/name", "nct6687\n");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon0/fan1_input", "800\n");
+    pcmon_fixture_link(root, "sys/class/hwmon/hwmon0/device", "../../../devices/platform/nct.1");
     char *empty = g_build_filename(root, "sys/devices/platform/nct.1", NULL);
     g_assert_cmpint(g_mkdir_with_parents(empty, 0755), ==, 0);
     g_free(empty);
@@ -226,8 +226,8 @@ static void test_links(void) {
                                   "../../../devices/platform/nct.1\n"
                                   "dir sys/devices/platform/nct.1\n"));
     // The second fan chip named nct6687 makes the ids name the device, read through the link.
-    pc_fixture_write(root, "sys/class/hwmon/hwmon1/name", "nct6687\n");
-    pc_fixture_write(root, "sys/class/hwmon/hwmon1/fan1_input", "900\n");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon1/name", "nct6687\n");
+    pcmon_fixture_write(root, "sys/class/hwmon/hwmon1/fan1_input", "900\n");
     char *copy = round_trip(root);
     char *json = json_of(root);
     char *json_copy = json_of(copy);
@@ -237,8 +237,8 @@ static void test_links(void) {
     g_free(json_copy);
     g_free(text);
     g_free(absolute);
-    pc_fixture_remove(copy);
-    pc_fixture_remove(root);
+    pcmon_fixture_remove(copy);
+    pcmon_fixture_remove(root);
 }
 
 // Loads text as a capture into a new empty folder. FALSE with error set when it is refused.
@@ -249,7 +249,7 @@ static gboolean load_text(const char *text, char **dir, GError **error) {
     close(fd);
     g_assert_true(g_file_set_contents(file, text, -1, NULL));
     *dir = g_dir_make_tmp("pcmon-load-XXXXXX", NULL);
-    gboolean ok = pc_capture_load(file, *dir, error);
+    gboolean ok = pcmon_capture_load(file, *dir, error);
     g_unlink(file);
     g_free(file);
     return ok;
@@ -301,10 +301,10 @@ static void test_bad_captures_are_refused(void) {
         GError *error = NULL;
         g_test_message("capture %" G_GSIZE_FORMAT ": %s", i, kBad[i]);
         g_assert_false(load_text(kBad[i], &dir, &error));
-        g_assert_error(error, PC_CAPTURE_ERROR, PC_CAPTURE_ERROR_FORMAT);
+        g_assert_error(error, PCMON_CAPTURE_ERROR, PCMON_CAPTURE_ERROR_FORMAT);
         g_assert_true(folder_is_empty(dir));
         g_error_free(error);
-        pc_fixture_remove(dir);
+        pcmon_fixture_remove(dir);
     }
 }
 
@@ -321,23 +321,23 @@ static void test_never_writes_through_a_link(void) {
     g_assert_false(g_file_test(b, G_FILE_TEST_EXISTS));
     g_free(b);
     g_error_free(error);
-    pc_fixture_remove(dir);
+    pcmon_fixture_remove(dir);
 }
 
 static void test_folder_must_be_empty(void) {
     char *capture = g_build_filename(PCMON_TEST_MACHINES, "ryzen-desktop.txt", NULL);
     char *dir = g_dir_make_tmp("pcmon-full-XXXXXX", NULL);
-    pc_fixture_write(dir, "notes.txt", "mine\n");
+    pcmon_fixture_write(dir, "notes.txt", "mine\n");
     GError *error = NULL;
-    g_assert_false(pc_capture_load(capture, dir, &error));
-    g_assert_error(error, PC_CAPTURE_ERROR, PC_CAPTURE_ERROR_NOT_EMPTY);
+    g_assert_false(pcmon_capture_load(capture, dir, &error));
+    g_assert_error(error, PCMON_CAPTURE_ERROR, PCMON_CAPTURE_ERROR_NOT_EMPTY);
     g_error_free(error);
     // A folder that does not exist yet is made.
     char *fresh = g_build_filename(dir, "new", "tree", NULL);
-    g_assert_true(pc_capture_load(capture, fresh, NULL));
+    g_assert_true(pcmon_capture_load(capture, fresh, NULL));
     g_free(fresh);
     g_free(capture);
-    pc_fixture_remove(dir);
+    pcmon_fixture_remove(dir);
 }
 
 static void test_extra_blocks(void) {
@@ -351,7 +351,7 @@ static void test_extra_blocks(void) {
     g_assert_cmpmem(text, len, "a, b\nc", 6);
     g_free(text);
     g_free(smi);
-    pc_fixture_remove(dir);
+    pcmon_fixture_remove(dir);
 }
 
 // Every capture in tests/machines loads, and a capture of the loaded tree reads the same.
@@ -365,7 +365,7 @@ static void test_every_machine_round_trips(void) {
             continue;
         }
         g_test_message("machine %s", name);
-        char *root = pc_fixture_load_machine(name);
+        char *root = pcmon_fixture_load_machine(name);
         g_assert_nonnull(root);
         char *copy = round_trip(root);
         char *json = json_of(root);
@@ -373,8 +373,8 @@ static void test_every_machine_round_trips(void) {
         g_assert_cmpstr(json_copy, ==, json);
         g_free(json);
         g_free(json_copy);
-        pc_fixture_remove(copy);
-        pc_fixture_remove(root);
+        pcmon_fixture_remove(copy);
+        pcmon_fixture_remove(root);
         count++;
     }
     g_dir_close(listing);

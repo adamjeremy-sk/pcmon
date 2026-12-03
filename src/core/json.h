@@ -7,4 +7,4 @@
 #include "core/types.h"
 
 // Indented JSON (two spaces) with the same field names the Python version printed.
-char *pc_snapshot_to_json(const PcSnapshot *snap);
+char *pcmon_snapshot_to_json(const PcmonSnapshot *snap);

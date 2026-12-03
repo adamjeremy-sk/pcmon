@@ -11,5 +11,5 @@ int main(int argc, char **argv) {
         fputs("usage: make-fixture EXISTING_DIR\n", stderr);
         return 2;
     }
-    return pc_fixture_build(argv[1]) ? 0 : 1;
+    return pcmon_fixture_build(argv[1]) ? 0 : 1;
 }

@@ -11,12 +11,12 @@
 // Xlib last: its macros (None, Bool, Status) collide with GTK headers when included earlier.
 #include <X11/Xlib.h>
 
-gboolean pc_keep_above_supported(void) {
+gboolean pcmon_keep_above_supported(void) {
     GdkDisplay *display = gdk_display_get_default();
     return display != NULL && GDK_IS_X11_DISPLAY(display);
 }
 
-void pc_keep_above_set(GtkWindow *window, gboolean on) {
+void pcmon_keep_above_set(GtkWindow *window, gboolean on) {
     GdkSurface *surface = gtk_native_get_surface(GTK_NATIVE(window));
     if (surface == NULL || !GDK_IS_X11_SURFACE(surface) ||
         !gtk_widget_get_mapped(GTK_WIDGET(window))) {
@@ -39,11 +39,11 @@ void pc_keep_above_set(GtkWindow *window, gboolean on) {
 
 #else
 
-gboolean pc_keep_above_supported(void) {
+gboolean pcmon_keep_above_supported(void) {
     return FALSE;
 }
 
-void pc_keep_above_set(GtkWindow *window, gboolean on) {
+void pcmon_keep_above_set(GtkWindow *window, gboolean on) {
     (void)window;
     (void)on;
 }

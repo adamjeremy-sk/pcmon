@@ -4,8 +4,8 @@
 
 #include "ui/label.h"
 
-GtkWidget *pc_label_new(const char *text, const char *css_class, gboolean wrap,
-                        gboolean ellipsize) {
+GtkWidget *pcmon_label_new(const char *text, const char *css_class, gboolean wrap,
+                           gboolean ellipsize) {
     GtkWidget *label = gtk_label_new(text);
     gtk_label_set_xalign(GTK_LABEL(label), 0.0f);
     if (css_class != NULL) {

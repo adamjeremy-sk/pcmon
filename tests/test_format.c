@@ -7,7 +7,7 @@
 #include "core/format.h"
 
 static void check_temp_name(const char *label, const char *expected) {
-    char *text = pc_temp_name(label);
+    char *text = pcmon_temp_name(label);
     g_assert_cmpstr(text, ==, expected);
     g_free(text);
 }
@@ -23,21 +23,21 @@ static void test_temp_names(void) {
 }
 
 static void test_temp_frac(void) {
-    PcTemp t = {(char *)"x", 50.0, pc_some(100.0)};
-    g_assert_cmpfloat(pc_temp_frac(&t), ==, 0.5);
-    t.crit = pc_none(); // no limit: 100 C
-    g_assert_cmpfloat(pc_temp_frac(&t), ==, 0.5);
-    t.crit = pc_some(0.0); // a zero limit counts as none, as in the Python original
-    g_assert_cmpfloat(pc_temp_frac(&t), ==, 0.5);
+    PcmonTemp t = {(char *)"x", 50.0, pcmon_some(100.0)};
+    g_assert_cmpfloat(pcmon_temp_frac(&t), ==, 0.5);
+    t.crit = pcmon_none(); // no limit: 100 C
+    g_assert_cmpfloat(pcmon_temp_frac(&t), ==, 0.5);
+    t.crit = pcmon_some(0.0); // a zero limit counts as none, as in the Python original
+    g_assert_cmpfloat(pcmon_temp_frac(&t), ==, 0.5);
     t.value = 150.0;
-    g_assert_cmpfloat(pc_temp_frac(&t), ==, 1.0);
+    g_assert_cmpfloat(pcmon_temp_frac(&t), ==, 1.0);
     t.value = -5.0;
-    g_assert_cmpfloat(pc_temp_frac(&t), ==, 0.0);
+    g_assert_cmpfloat(pcmon_temp_frac(&t), ==, 0.0);
 }
 
 static void check_fan_text(double value, gboolean percent, const char *expected) {
-    PcFan f = {(char *)"fan1", value, percent, NULL};
-    char *text = pc_format_fan(&f);
+    PcmonFan f = {(char *)"fan1", value, percent, NULL};
+    char *text = pcmon_format_fan(&f);
     g_assert_cmpstr(text, ==, expected);
     g_free(text);
 }
@@ -53,8 +53,8 @@ static void test_format_fan(void) {
 }
 
 static void check_fan_name(const char *label, guint count, const char *expected) {
-    PcFan f = {(char *)label, 0, FALSE, NULL};
-    char *text = pc_fan_name(&f, count);
+    PcmonFan f = {(char *)label, 0, FALSE, NULL};
+    char *text = pcmon_fan_name(&f, count);
     g_assert_cmpstr(text, ==, expected);
     g_free(text);
 }
@@ -70,14 +70,14 @@ static void test_fan_name(void) {
 }
 
 static void check_fan_id(const char *label, const char *id, const char *expected) {
-    PcFan f = {(char *)label, 0, FALSE, (char *)id};
-    char *text = pc_fan_id(&f);
+    PcmonFan f = {(char *)label, 0, FALSE, (char *)id};
+    char *text = pcmon_fan_id(&f);
     g_assert_cmpstr(text, ==, expected);
     g_free(text);
 }
 
 static void test_fan_id(void) {
-    // The id set by pc_hwmon_fans wins; nothing is taken from the label.
+    // The id set by pcmon_hwmon_fans wins; nothing is taken from the label.
     check_fan_id("nct6687 fan1", "nct6687/fan1", "nct6687/fan1");
     check_fan_id("dell_smm Processor Fan", "dell_smm/fan1", "dell_smm/fan1");
     check_fan_id("nct6687@nct6687.2592 fan2", "nct6687@nct6687.2592/fan2",

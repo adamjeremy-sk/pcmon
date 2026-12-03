@@ -12,25 +12,26 @@
 #define FORMAT_VERSION "1"
 #define NO_NEWLINE "\\ no newline at end"
 
-GQuark pc_capture_error_quark(void) {
+GQuark pcmon_capture_error_quark(void) {
     return g_quark_from_static_string("pc-capture-error-quark");
 }
 
-static void record_free(PcRecord *r) {
+static void record_free(PcmonRecord *r) {
     g_free(r->path);
     g_string_free(r->data, TRUE);
     g_free(r);
 }
 
-PcRecord *pc_record_new(PcRecordKind kind, const char *path, const char *data, gssize len) {
-    PcRecord *r = g_new0(PcRecord, 1);
+PcmonRecord *pcmon_record_new(PcmonRecordKind kind, const char *path, const char *data,
+                              gssize len) {
+    PcmonRecord *r = g_new0(PcmonRecord, 1);
     r->kind = kind;
     r->path = g_strdup(path);
     r->data = len < 0 ? g_string_new(data) : g_string_new_len(data, len);
     return r;
 }
 
-GPtrArray *pc_record_array_new(void) {
+GPtrArray *pcmon_record_array_new(void) {
     return g_ptr_array_new_with_free_func((GDestroyNotify)record_free);
 }
 
@@ -62,27 +63,27 @@ static void put_content(GString *out, const GString *data) {
     }
 }
 
-GString *pc_capture_text_build(const GPtrArray *records) {
+GString *pcmon_capture_text_build(const GPtrArray *records) {
     static const char *const kWords[] = {
-        [PC_REC_COMMENT] = "#", [PC_REC_FILE] = "file", [PC_REC_UNREADABLE] = "unreadable",
-        [PC_REC_LINK] = "link", [PC_REC_DIR] = "dir",   [PC_REC_EXTRA] = "extra",
+        [PCMON_REC_COMMENT] = "#", [PCMON_REC_FILE] = "file", [PCMON_REC_UNREADABLE] = "unreadable",
+        [PCMON_REC_LINK] = "link", [PCMON_REC_DIR] = "dir",   [PCMON_REC_EXTRA] = "extra",
     };
     GString *out = g_string_new(MAGIC " " FORMAT_VERSION "\n");
     for (guint i = 0; i < records->len; i++) {
-        const PcRecord *r = g_ptr_array_index((GPtrArray *)records, i);
+        const PcmonRecord *r = g_ptr_array_index((GPtrArray *)records, i);
         g_string_append(out, kWords[r->kind]);
-        if (r->kind == PC_REC_COMMENT) {
+        if (r->kind == PCMON_REC_COMMENT) {
             char *text = g_strdelimit(g_strdup(r->path), "\n", ' '); // one line, always
             g_string_append_printf(out, " %s\n", text);
             g_free(text);
             continue;
         }
         put_token(out, r->path);
-        if (r->kind == PC_REC_LINK || r->kind == PC_REC_UNREADABLE) {
+        if (r->kind == PCMON_REC_LINK || r->kind == PCMON_REC_UNREADABLE) {
             put_token(out, r->data->str);
         }
         g_string_append_c(out, '\n');
-        if (r->kind == PC_REC_FILE || r->kind == PC_REC_EXTRA) {
+        if (r->kind == PCMON_REC_FILE || r->kind == PCMON_REC_EXTRA) {
             put_content(out, r->data);
         }
     }
@@ -139,7 +140,7 @@ static gboolean name_ok(const char *name) {
     return strcmp(name, ".") != 0 && strcmp(name, "..") != 0;
 }
 
-gboolean pc_capture_target_ok(const char *path, const char *target) {
+gboolean pcmon_capture_target_ok(const char *path, const char *target) {
     guint depth = 0; // parts of the folder holding the link
     for (const char *p = path; *p != '\0'; p++) {
         depth += *p == '/';
@@ -161,20 +162,20 @@ gboolean pc_capture_target_ok(const char *path, const char *target) {
 
 typedef struct {
     const char *word;
-    PcRecordKind kind;
+    PcmonRecordKind kind;
     const char *form; // for the error message; its word count is the record's field count
 } RecordForm;
 
 static const RecordForm kForms[] = {
-    {"file", PC_REC_FILE, "file PATH"},
-    {"unreadable", PC_REC_UNREADABLE, "unreadable PATH REASON"},
-    {"link", PC_REC_LINK, "link PATH TARGET"},
-    {"dir", PC_REC_DIR, "dir PATH"},
-    {"extra", PC_REC_EXTRA, "extra NAME"},
+    {"file", PCMON_REC_FILE, "file PATH"},
+    {"unreadable", PCMON_REC_UNREADABLE, "unreadable PATH REASON"},
+    {"link", PCMON_REC_LINK, "link PATH TARGET"},
+    {"dir", PCMON_REC_DIR, "dir PATH"},
+    {"extra", PCMON_REC_EXTRA, "extra NAME"},
 };
 
 // One record line (not a comment, not content). NULL with error set when it is not valid.
-static PcRecord *parse_record(const char *line, guint number, GError **error) {
+static PcmonRecord *parse_record(const char *line, guint number, GError **error) {
     char **fields = g_strsplit(line, " ", -1);
     const RecordForm *form = NULL;
     for (gsize i = 0; i < G_N_ELEMENTS(kForms) && form == NULL; i++) {
@@ -195,18 +196,18 @@ static PcRecord *parse_record(const char *line, guint number, GError **error) {
         if (path == NULL || (count == 3 && data == NULL)) {
             problem = "expected";
             shown = form->form;
-        } else if (form->kind == PC_REC_EXTRA ? !name_ok(path) : !path_ok(path)) {
-            problem = form->kind == PC_REC_EXTRA ? "bad name in" : "bad path in";
-        } else if (form->kind == PC_REC_LINK && !pc_capture_target_ok(path, data)) {
+        } else if (form->kind == PCMON_REC_EXTRA ? !name_ok(path) : !path_ok(path)) {
+            problem = form->kind == PCMON_REC_EXTRA ? "bad name in" : "bad path in";
+        } else if (form->kind == PCMON_REC_LINK && !pcmon_capture_target_ok(path, data)) {
             problem = "bad link target in";
         }
     }
-    PcRecord *record = NULL;
+    PcmonRecord *record = NULL;
     if (problem == NULL) {
-        record = pc_record_new(form->kind, path, data, -1);
+        record = pcmon_record_new(form->kind, path, data, -1);
     } else {
-        g_set_error(error, PC_CAPTURE_ERROR, PC_CAPTURE_ERROR_FORMAT, "line %u: %s \"%s\"", number,
-                    problem, shown);
+        g_set_error(error, PCMON_CAPTURE_ERROR, PCMON_CAPTURE_ERROR_FORMAT, "line %u: %s \"%s\"",
+                    number, problem, shown);
     }
     g_free(path);
     g_free(data);
@@ -227,15 +228,15 @@ static gboolean check_magic(const char *line, gsize n, GError **error) {
     } else if (n > strlen(MAGIC " ") && memcmp(line, MAGIC " ", strlen(MAGIC " ")) == 0) {
         why = "a capture format this pcmon does not know (made by a newer pcmon?)";
     }
-    g_set_error(error, PC_CAPTURE_ERROR, PC_CAPTURE_ERROR_FORMAT, "line 1: %s", why);
+    g_set_error(error, PCMON_CAPTURE_ERROR, PCMON_CAPTURE_ERROR_FORMAT, "line 1: %s", why);
     return FALSE;
 }
 
-GPtrArray *pc_capture_text_parse(const char *text, gsize len, GError **error) {
-    GPtrArray *records = pc_record_array_new();
+GPtrArray *pcmon_capture_text_parse(const char *text, gsize len, GError **error) {
+    GPtrArray *records = pcmon_record_array_new();
     GHashTable *paths = g_hash_table_new(g_str_hash, g_str_equal); // borrowed from records
-    PcRecord *open = NULL;   // the file or extra that "|" lines belong to
-    gboolean closed = FALSE; // open had its "\" line: no more "|" lines
+    PcmonRecord *open = NULL; // the file or extra that "|" lines belong to
+    gboolean closed = FALSE;  // open had its "\" line: no more "|" lines
     gboolean ok = len > 0 || check_magic("", 0, error);
     guint number = 0;
     for (gsize pos = 0; ok && pos < len;) {
@@ -269,7 +270,7 @@ GPtrArray *pc_capture_text_parse(const char *text, gsize len, GError **error) {
                     problem = "a NUL byte in a record line";
                 } else {
                     char *copy = g_strndup(line, n);
-                    PcRecord *r = parse_record(copy, number, error);
+                    PcmonRecord *r = parse_record(copy, number, error);
                     g_free(copy);
                     ok = r != NULL;
                     if (ok && !g_hash_table_add(paths, r->path)) {
@@ -277,14 +278,14 @@ GPtrArray *pc_capture_text_parse(const char *text, gsize len, GError **error) {
                         g_ptr_array_add(records, r); // freed with the others
                     } else if (ok) {
                         g_ptr_array_add(records, r);
-                        open = r->kind == PC_REC_FILE || r->kind == PC_REC_EXTRA ? r : NULL;
+                        open = r->kind == PCMON_REC_FILE || r->kind == PCMON_REC_EXTRA ? r : NULL;
                     }
                 }
             }
         }
         if (problem != NULL) {
-            g_set_error(error, PC_CAPTURE_ERROR, PC_CAPTURE_ERROR_FORMAT, "line %u: %s", number,
-                        problem);
+            g_set_error(error, PCMON_CAPTURE_ERROR, PCMON_CAPTURE_ERROR_FORMAT, "line %u: %s",
+                        number, problem);
             ok = FALSE;
         }
     }

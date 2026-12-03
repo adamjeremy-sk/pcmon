@@ -8,17 +8,17 @@
 
 #include "core/fsread.h"
 
-PcSettings *pc_settings_default(void) {
-    PcSettings *s = g_new0(PcSettings, 1);
+PcmonSettings *pcmon_settings_default(void) {
+    PcmonSettings *s = g_new0(PcmonSettings, 1);
     s->always_on_top = FALSE;
     s->opacity = 100;
     s->show_shared_memory = TRUE;
-    s->theme = PC_THEME_SYSTEM;
+    s->theme = PCMON_THEME_SYSTEM;
     s->fan_names = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
     return s;
 }
 
-void pc_settings_free(PcSettings *settings) {
+void pcmon_settings_free(PcmonSettings *settings) {
     if (settings == NULL) {
         return;
     }
@@ -26,7 +26,7 @@ void pc_settings_free(PcSettings *settings) {
     g_free(settings);
 }
 
-void pc_settings_set_fan_name(PcSettings *settings, const char *fan_id, const char *name) {
+void pcmon_settings_set_fan_name(PcmonSettings *settings, const char *fan_id, const char *name) {
     char *trimmed = g_strstrip(g_strdup(name != NULL ? name : ""));
     if (trimmed[0] == '\0') {
         g_hash_table_remove(settings->fan_names, fan_id);
@@ -56,22 +56,23 @@ static gboolean get_bool(GKeyFile *kf, const char *group, const char *key, gbool
 static int get_int(GKeyFile *kf, const char *group, const char *key, int fallback) {
     char *text = g_key_file_get_string(kf, group, key, NULL);
     gint64 value;
-    int result = (text != NULL && pc_parse_int(text, &value)) ? (int)CLAMP(value, -1000000, 1000000)
-                                                              : fallback;
+    int result = (text != NULL && pcmon_parse_int(text, &value))
+                     ? (int)CLAMP(value, -1000000, 1000000)
+                     : fallback;
     g_free(text);
     return result;
 }
 
 static const char *const kThemeNames[] = {"system", "light", "dark"};
 
-static PcTheme get_theme(GKeyFile *kf) {
+static PcmonTheme get_theme(GKeyFile *kf) {
     char *text = g_key_file_get_string(kf, "window", "theme", NULL);
-    PcTheme theme = PC_THEME_SYSTEM;
+    PcmonTheme theme = PCMON_THEME_SYSTEM;
     if (text != NULL) {
         char *low = g_ascii_strdown(g_strstrip(text), -1);
         for (guint i = 0; i < G_N_ELEMENTS(kThemeNames); i++) {
             if (g_str_equal(low, kThemeNames[i])) {
-                theme = (PcTheme)i;
+                theme = (PcmonTheme)i;
             }
         }
         g_free(low);
@@ -81,16 +82,16 @@ static PcTheme get_theme(GKeyFile *kf) {
 }
 
 // Takes the values from a parsed file; a missing or unreadable value keeps its default.
-static void read_values(PcSettings *s, GKeyFile *kf) {
+static void read_values(PcmonSettings *s, GKeyFile *kf) {
     s->always_on_top = get_bool(kf, "window", "always_on_top", FALSE);
-    s->opacity = CLAMP(get_int(kf, "window", "opacity", 100), PC_MIN_OPACITY, 100);
+    s->opacity = CLAMP(get_int(kf, "window", "opacity", 100), PCMON_MIN_OPACITY, 100);
     s->theme = get_theme(kf);
     s->show_shared_memory = get_bool(kf, "display", "show_shared_memory", TRUE);
     gsize count = 0;
     char **keys = g_key_file_get_keys(kf, "fans", &count, NULL);
     for (gsize i = 0; keys != NULL && i < count; i++) {
         char *value = g_key_file_get_string(kf, "fans", keys[i], NULL);
-        pc_settings_set_fan_name(s, keys[i], value);
+        pcmon_settings_set_fan_name(s, keys[i], value);
         g_free(value);
     }
     g_strfreev(keys);
@@ -106,9 +107,9 @@ static gboolean copy_file(const char *from, const char *to) {
     return ok;
 }
 
-PcSettings *pc_settings_load(const char *path) {
-    g_return_val_if_fail(path != NULL, pc_settings_default());
-    PcSettings *s = pc_settings_default();
+PcmonSettings *pcmon_settings_load(const char *path) {
+    g_return_val_if_fail(path != NULL, pcmon_settings_default());
+    PcmonSettings *s = pcmon_settings_default();
     GKeyFile *kf = g_key_file_new();
     GError *error = NULL;
     if (g_key_file_load_from_file(kf, path, G_KEY_FILE_NONE, &error)) {
@@ -135,7 +136,7 @@ static int compare_keys(gconstpointer a, gconstpointer b) {
     return g_strcmp0(*(const char *const *)a, *(const char *const *)b);
 }
 
-void pc_settings_save(const PcSettings *settings, const char *path) {
+void pcmon_settings_save(const PcmonSettings *settings, const char *path) {
     GKeyFile *kf = g_key_file_new();
     g_key_file_set_string(kf, "window", "always_on_top",
                           settings->always_on_top ? "true" : "false");
@@ -168,6 +169,6 @@ void pc_settings_save(const PcSettings *settings, const char *path) {
     g_key_file_free(kf);
 }
 
-char *pc_settings_default_path(void) {
+char *pcmon_settings_default_path(void) {
     return g_build_filename(g_get_user_config_dir(), "pcmon", "settings.ini", NULL);
 }

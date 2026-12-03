@@ -10,14 +10,14 @@
 // Parses /proc/meminfo text. used = MemTotal - MemAvailable (or MemFree when the kernel has
 // no MemAvailable). present is FALSE when MemTotal is missing or 0, and then nothing else is
 // set. The swap fields and available are set when their lines are there; swappiness never is.
-PcRam pc_parse_meminfo(const char *text);
+PcmonRam pcmon_parse_meminfo(const char *text);
 
 // Reads meminfo and sys/vm/swappiness under proc_root. swappiness stays unset when the file
 // cannot be read or does not hold a number from 0 to 200.
-PcRam pc_read_ram(const char *proc_root);
+PcmonRam pcmon_read_ram(const char *proc_root);
 
 // Swap in use (SwapTotal - SwapFree, never below 0); unset when either is unknown.
-PcOpt pc_ram_swap_used(const PcRam *ram);
+PcmonOpt pcmon_ram_swap_used(const PcmonRam *ram);
 
-// The "Move swap to RAM" rule (pc_swap_plan) applied to a reading.
-PcSwapPlan pc_ram_swap_plan(const PcRam *ram);
+// The "Move swap to RAM" rule (pcmon_swap_plan) applied to a reading.
+PcmonSwapPlan pcmon_ram_swap_plan(const PcmonRam *ram);

@@ -66,7 +66,7 @@ static ChildState wait_until(GPid pid, int *status, gint64 deadline) {
     }
 }
 
-char *pc_run_capture(char *const *argv, int timeout_ms) {
+char *pcmon_run_capture(char *const *argv, int timeout_ms) {
     GPid pid = 0;
     int out_fd = -1;
     if (!g_spawn_async_with_pipes(NULL, (char **)argv, NULL,

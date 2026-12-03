@@ -9,14 +9,15 @@
 #include "core/types.h"
 #include "ui/privileged.h"
 
-typedef struct PcMemory PcMemory;
+typedef struct PcmonMemory PcmonMemory;
 
 // Appends the section to parent. The button runs the helper through privileged; cancellable
 // is cancelled when the window goes away (neither is owned).
-PcMemory *pc_memory_new(GtkBox *parent, const PcPrivileged *privileged, GCancellable *cancellable);
+PcmonMemory *pcmon_memory_new(GtkBox *parent, const PcmonPrivileged *privileged,
+                              GCancellable *cancellable);
 
 // Draws a reading. The swap row and the button are hidden while the machine has no swap.
-void pc_memory_update(PcMemory *memory, const PcRam *ram);
+void pcmon_memory_update(PcmonMemory *memory, const PcmonRam *ram);
 
 // Cancel the cancellable first if a move may still be running.
-void pc_memory_free(PcMemory *memory);
+void pcmon_memory_free(PcmonMemory *memory);

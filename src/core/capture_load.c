@@ -67,9 +67,9 @@ static int write_new(int folder, const char *name, const GString *data) {
     return err;
 }
 
-static gboolean make_record(int root_fd, const PcRecord *r, GError **error) {
+static gboolean make_record(int root_fd, const PcmonRecord *r, GError **error) {
     char *path =
-        r->kind == PC_REC_EXTRA ? g_build_filename("extra", r->path, NULL) : g_strdup(r->path);
+        r->kind == PCMON_REC_EXTRA ? g_build_filename("extra", r->path, NULL) : g_strdup(r->path);
     int folder = open_parent(root_fd, path, error);
     if (folder < 0) {
         g_free(path);
@@ -79,24 +79,24 @@ static gboolean make_record(int root_fd, const PcRecord *r, GError **error) {
     int err = 0;
     struct stat st;
     switch (r->kind) {
-    case PC_REC_FILE:
-    case PC_REC_EXTRA:
+    case PCMON_REC_FILE:
+    case PCMON_REC_EXTRA:
         err = write_new(folder, name, r->data);
         break;
-    case PC_REC_LINK:
+    case PCMON_REC_LINK:
         err = symlinkat(r->data->str, folder, name) == 0 ? 0 : errno;
         break;
-    case PC_REC_DIR: // the folder may already be there, made for something inside it
+    case PCMON_REC_DIR: // the folder may already be there, made for something inside it
         err = mkdirat(folder, name, 0755) == 0 ? 0 : errno;
         if (err == EEXIST && fstatat(folder, name, &st, AT_SYMLINK_NOFOLLOW) == 0 &&
             S_ISDIR(st.st_mode)) {
             err = 0;
         }
         break;
-    case PC_REC_UNREADABLE: // reading a folder fails, for root as well
+    case PCMON_REC_UNREADABLE: // reading a folder fails, for root as well
         err = mkdirat(folder, name, 0755) == 0 ? 0 : errno;
         break;
-    case PC_REC_COMMENT:
+    case PCMON_REC_COMMENT:
         break;
     }
     close(folder);
@@ -118,7 +118,7 @@ static int open_empty_dir(const char *dir, GError **error) {
     gboolean empty = g_dir_read_name(listing) == NULL;
     g_dir_close(listing);
     if (!empty) {
-        g_set_error(error, PC_CAPTURE_ERROR, PC_CAPTURE_ERROR_NOT_EMPTY,
+        g_set_error(error, PCMON_CAPTURE_ERROR, PCMON_CAPTURE_ERROR_NOT_EMPTY,
                     "%s: not empty; a capture is only loaded into an empty or new folder", dir);
         return -1;
     }
@@ -129,13 +129,13 @@ static int open_empty_dir(const char *dir, GError **error) {
     return fd;
 }
 
-gboolean pc_capture_load(const char *file, const char *dir, GError **error) {
+gboolean pcmon_capture_load(const char *file, const char *dir, GError **error) {
     char *text = NULL;
     gsize len = 0;
     if (!g_file_get_contents(file, &text, &len, error)) {
         return FALSE;
     }
-    GPtrArray *records = pc_capture_text_parse(text, len, error);
+    GPtrArray *records = pcmon_capture_text_parse(text, len, error);
     g_free(text);
     if (records == NULL) {
         g_prefix_error(error, "%s: ", file);

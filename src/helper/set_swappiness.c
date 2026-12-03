@@ -63,15 +63,15 @@ static void sync_dir(const char *dir) {
     }
 }
 
-// Replaces PC_SWAPPINESS_CONF in one step: a new file in the same folder, synced, then renamed
+// Replaces PCMON_SWAPPINESS_CONF in one step: a new file in the same folder, synced, then renamed
 // over the old one, so a crash leaves either the old file or the new one.
 static int write_conf(int value) {
     char text[256];
-    int len = pc_swappiness_conf(value, text, sizeof text);
-    char tmp[sizeof PC_SWAPPINESS_CONF + 32];
+    int len = pcmon_swappiness_conf(value, text, sizeof text);
+    char tmp[sizeof PCMON_SWAPPINESS_CONF + 32];
     // Hidden and not ending in .conf, so sysctl never reads it. Only root writes in this folder,
     // so a file with this process's id can only be left over from a crash: remove it.
-    snprintf(tmp, sizeof tmp, "%s/.%s.%ld", PC_SWAPPINESS_CONF_DIR, PC_SWAPPINESS_CONF_NAME,
+    snprintf(tmp, sizeof tmp, "%s/.%s.%ld", PCMON_SWAPPINESS_CONF_DIR, PCMON_SWAPPINESS_CONF_NAME,
              (long)getpid());
     unlink(tmp);
     int fd = open(tmp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0644);
@@ -82,7 +82,7 @@ static int write_conf(int value) {
         ok = false;
         err = errno;
     }
-    if (ok && rename(tmp, PC_SWAPPINESS_CONF) != 0) {
+    if (ok && rename(tmp, PCMON_SWAPPINESS_CONF) != 0) {
         ok = false;
         err = errno;
     }
@@ -90,21 +90,21 @@ static int write_conf(int value) {
         if (fd >= 0) {
             unlink(tmp);
         }
-        say("swappiness is %d now, but %s could not be written: %s", value, PC_SWAPPINESS_CONF,
+        say("swappiness is %d now, but %s could not be written: %s", value, PCMON_SWAPPINESS_CONF,
             strerror(err));
         return EXIT_FAILED;
     }
-    sync_dir(PC_SWAPPINESS_CONF_DIR);
+    sync_dir(PCMON_SWAPPINESS_CONF_DIR);
     return EXIT_OK;
 }
 
 static int remove_conf(int value) {
-    if (unlink(PC_SWAPPINESS_CONF) != 0 && errno != ENOENT) {
-        say("swappiness is %d now, but %s could not be removed: %s", value, PC_SWAPPINESS_CONF,
+    if (unlink(PCMON_SWAPPINESS_CONF) != 0 && errno != ENOENT) {
+        say("swappiness is %d now, but %s could not be removed: %s", value, PCMON_SWAPPINESS_CONF,
             strerror(errno));
         return EXIT_FAILED;
     }
-    sync_dir(PC_SWAPPINESS_CONF_DIR);
+    sync_dir(PCMON_SWAPPINESS_CONF_DIR);
     return EXIT_OK;
 }
 

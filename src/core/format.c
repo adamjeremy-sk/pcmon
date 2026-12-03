@@ -7,7 +7,7 @@
 #include <math.h>
 #include <string.h>
 
-char *pc_temp_name(const char *label) {
+char *pcmon_temp_name(const char *label) {
     char *low = g_ascii_strdown(label, -1);
     const char *pretty = NULL;
     if (strcmp(low, "edge") == 0) {
@@ -30,7 +30,7 @@ char *pc_temp_name(const char *label) {
     return result;
 }
 
-double pc_temp_frac(const PcTemp *temp) {
+double pcmon_temp_frac(const PcmonTemp *temp) {
     double limit = (temp->crit.set && temp->crit.value != 0.0) ? temp->crit.value : 100.0;
     return CLAMP(temp->value / limit, 0.0, 1.0);
 }
@@ -53,7 +53,7 @@ static char *with_thousands(const char *digits) {
     return g_string_free(out, FALSE);
 }
 
-char *pc_format_fan(const PcFan *fan) {
+char *pcmon_format_fan(const PcmonFan *fan) {
     char plain[64];
     g_snprintf(plain, sizeof plain, "%.0f", fan->value);
     if (fan->percent) {
@@ -65,7 +65,7 @@ char *pc_format_fan(const PcFan *fan) {
     return text;
 }
 
-char *pc_fan_name(const PcFan *fan, guint fan_count) {
+char *pcmon_fan_name(const PcmonFan *fan, guint fan_count) {
     if (fan_count == 1) {
         return g_strdup("Fan");
     }
@@ -78,6 +78,6 @@ char *pc_fan_name(const PcFan *fan, guint fan_count) {
     return g_strdup(fan->label);
 }
 
-char *pc_fan_id(const PcFan *fan) {
+char *pcmon_fan_id(const PcmonFan *fan) {
     return g_strdup(fan->id != NULL ? fan->id : fan->label);
 }

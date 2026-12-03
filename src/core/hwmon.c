@@ -12,7 +12,7 @@
 static char *read_indexed(const char *dir, const char *prefix, int index, const char *suffix) {
     char *name = g_strdup_printf("%s%d%s", prefix, index, suffix);
     char *path = g_build_filename(dir, name, NULL);
-    char *text = pc_read_text(path);
+    char *text = pcmon_read_text(path);
     g_free(path);
     g_free(name);
     return text;
@@ -21,7 +21,7 @@ static char *read_indexed(const char *dir, const char *prefix, int index, const 
 static gboolean read_indexed_int(const char *dir, const char *prefix, int index, const char *suffix,
                                  gint64 *out) {
     char *text = read_indexed(dir, prefix, index, suffix);
-    gboolean ok = pc_parse_int(text, out);
+    gboolean ok = pcmon_parse_int(text, out);
     g_free(text);
     return ok;
 }
@@ -36,14 +36,14 @@ static char *label_or_default(const char *dir, const char *prefix, int index) {
     return g_strdup_printf("%s%d", prefix, index);
 }
 
-GPtrArray *pc_hwmon_temps(const char *dir) {
-    GPtrArray *out = pc_temp_array_new();
-    GPtrArray *paths = pc_glob_dir(dir, "temp*_input");
+GPtrArray *pcmon_hwmon_temps(const char *dir) {
+    GPtrArray *out = pcmon_temp_array_new();
+    GPtrArray *paths = pcmon_glob_dir(dir, "temp*_input");
     for (guint i = 0; i < paths->len; i++) {
         const char *path = g_ptr_array_index(paths, i);
-        int index = pc_tail_number(path);
+        int index = pcmon_tail_number(path);
         gint64 milli;
-        if (!pc_read_int(path, &milli)) {
+        if (!pcmon_read_int(path, &milli)) {
             continue;
         }
         gint64 crit = 0;
@@ -52,7 +52,8 @@ GPtrArray *pc_hwmon_temps(const char *dir) {
             have = read_indexed_int(dir, "temp", index, "_max", &crit) && crit != 0;
         }
         char *label = label_or_default(dir, "temp", index);
-        PcTemp *t = pc_temp_new(label, milli / 1000.0, have ? pc_some(crit / 1000.0) : pc_none());
+        PcmonTemp *t =
+            pcmon_temp_new(label, milli / 1000.0, have ? pcmon_some(crit / 1000.0) : pcmon_none());
         g_free(label);
         g_ptr_array_add(out, t);
     }
@@ -82,23 +83,23 @@ static void make_key_safe(char *key) {
     }
 }
 
-GPtrArray *pc_hwmon_fans(const char *dir, const char *prefix) {
+GPtrArray *pcmon_hwmon_fans(const char *dir, const char *prefix) {
     gboolean prefixed = prefix != NULL && prefix[0] != '\0';
     char *key = g_strstrip(g_strdup(prefixed ? prefix : ""));
     make_key_safe(key);
-    GPtrArray *out = pc_fan_array_new();
-    GPtrArray *paths = pc_glob_dir(dir, "fan*_input");
+    GPtrArray *out = pcmon_fan_array_new();
+    GPtrArray *paths = pcmon_glob_dir(dir, "fan*_input");
     for (guint i = 0; i < paths->len; i++) {
         const char *path = g_ptr_array_index(paths, i);
         int index = fan_input_index(path);
         gint64 rpm;
-        if (index < 0 || !pc_read_int(path, &rpm)) {
+        if (index < 0 || !pcmon_read_int(path, &rpm)) {
             continue;
         }
         char *label = label_or_default(dir, "fan", index);
         char *full = prefixed ? g_strdup_printf("%s %s", prefix, label) : g_strdup(label);
         g_strstrip(full);
-        PcFan *fan = pc_fan_new(full, (double)rpm, FALSE);
+        PcmonFan *fan = pcmon_fan_new(full, (double)rpm, FALSE);
         // The number comes from the file name: labels are free text and can repeat.
         fan->id = key[0] != '\0' ? g_strdup_printf("%s/fan%d", key, index)
                                  : g_strdup_printf("fan%d", index);
