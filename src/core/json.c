@@ -5,8 +5,6 @@
 #include "core/json.h"
 
 #include <math.h>
-#include <stdio.h>
-#include <stdlib.h>
 
 static void indent(GString *out, int depth) {
     for (int i = 0; i < depth; i++) {
@@ -14,13 +12,16 @@ static void indent(GString *out, int depth) {
     }
 }
 
+// A quoted, escaped string, or null. Bytes that are not UTF-8 (a driver's label can hold
+// anything) become U+FFFD, so the output is always valid JSON text.
 static void put_string(GString *out, const char *text) {
     if (text == NULL) {
         g_string_append(out, "null");
         return;
     }
+    char *valid = g_utf8_make_valid(text, -1);
     g_string_append_c(out, '"');
-    for (const unsigned char *p = (const unsigned char *)text; *p != '\0'; p++) {
+    for (const unsigned char *p = (const unsigned char *)valid; *p != '\0'; p++) {
         switch (*p) {
         case '"':
             g_string_append(out, "\\\"");
@@ -43,14 +44,20 @@ static void put_string(GString *out, const char *text) {
         }
     }
     g_string_append_c(out, '"');
+    g_free(valid);
 }
 
-// The shortest text that reads back as the same double.
+// The shortest text that reads back as the same double, with a '.' whatever LC_NUMERIC says.
+// JSON has no NaN or infinity, so those are written as null.
 static void put_number(GString *out, double v) {
-    char buf[40];
-    snprintf(buf, sizeof buf, "%.15g", v);
-    if (strtod(buf, NULL) != v) {
-        snprintf(buf, sizeof buf, "%.17g", v);
+    if (!isfinite(v)) {
+        g_string_append(out, "null");
+        return;
+    }
+    char buf[G_ASCII_DTOSTR_BUF_SIZE];
+    g_ascii_formatd(buf, sizeof buf, "%.15g", v);
+    if (g_ascii_strtod(buf, NULL) != v) {
+        g_ascii_formatd(buf, sizeof buf, "%.17g", v);
     }
     g_string_append(out, buf);
 }
