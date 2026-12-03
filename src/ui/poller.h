@@ -11,8 +11,14 @@ typedef struct PcPoller PcPoller;
 // Called on the main thread for every snapshot; the callback owns the snapshot and frees it.
 typedef void (*PcPollerCallback)(PcSnapshot *snapshot, gpointer user_data);
 
+// The interval pc_poller_start accepts, in seconds.
+#define PC_POLLER_MIN_INTERVAL 0.1
+#define PC_POLLER_MAX_INTERVAL 3600.0
+
 // Starts a thread that reads sensors every interval_seconds and passes each snapshot to
 // callback through the main loop. The poller takes over (and later frees) sensors.
+// interval_seconds is clamped to PC_POLLER_MIN_INTERVAL..PC_POLLER_MAX_INTERVAL (NaN counts as
+// the minimum).
 PcPoller *pc_poller_start(PcSensors *sensors, double interval_seconds, PcPollerCallback callback,
                           gpointer user_data);
 

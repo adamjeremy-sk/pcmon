@@ -10,7 +10,7 @@ struct PcPoller {
     gint stop;          // set (atomically) by pc_poller_stop
     gboolean stopped;   // main thread only: the callback must not run any more
     PcSensors *sensors; // used by the thread only
-    double interval;
+    gint64 interval_us;
     PcPollerCallback callback;
     gpointer user_data;
 };
@@ -49,7 +49,7 @@ static gpointer poll_thread(gpointer data) {
         d->snapshot = snap;
         g_idle_add(deliver, d);
         // Sleep in short slices so that stopping does not have to wait a whole interval.
-        gint64 until = g_get_monotonic_time() + (gint64)(p->interval * G_USEC_PER_SEC);
+        gint64 until = g_get_monotonic_time() + p->interval_us;
         while (!g_atomic_int_get(&p->stop) && g_get_monotonic_time() < until) {
             g_usleep(50 * 1000);
         }
@@ -59,12 +59,22 @@ static gpointer poll_thread(gpointer data) {
     return NULL;
 }
 
+// Keeps the conversion to microseconds in range whatever the caller passed.
+static gint64 clamp_interval_us(double seconds) {
+    if (!(seconds >= PC_POLLER_MIN_INTERVAL)) { // also NaN
+        seconds = PC_POLLER_MIN_INTERVAL;
+    } else if (seconds > PC_POLLER_MAX_INTERVAL) {
+        seconds = PC_POLLER_MAX_INTERVAL;
+    }
+    return (gint64)(seconds * G_USEC_PER_SEC);
+}
+
 PcPoller *pc_poller_start(PcSensors *sensors, double interval_seconds, PcPollerCallback callback,
                           gpointer user_data) {
     PcPoller *p = g_new0(PcPoller, 1);
     p->refs = 2; // one for the caller, one for the thread
     p->sensors = sensors;
-    p->interval = interval_seconds;
+    p->interval_us = clamp_interval_us(interval_seconds);
     p->callback = callback;
     p->user_data = user_data;
     GThread *thread = g_thread_new("pcmon-sensors", poll_thread, p);
