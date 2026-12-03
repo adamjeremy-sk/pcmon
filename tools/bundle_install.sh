@@ -20,6 +20,16 @@ done
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+# Everything the release holds, relative to the prefix. Keep in step with the install() rules
+# in CMakeLists.txt.
+files=(
+  bin/pcmon
+  bin/pcmon-sensors
+  share/applications/io.github.adamjeremy_sk.Pcmon.desktop
+  share/icons/hicolor/scalable/apps/pcmon.svg
+  share/icons/hicolor/512x512/apps/pcmon.png
+)
+
 refresh_caches() {
   if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$prefix/share/applications" 2>/dev/null || true
@@ -29,15 +39,26 @@ refresh_caches() {
   fi
 }
 
+# Creates a folder and any missing parents with mode 755. Folders that already exist are left
+# exactly as they are (owner and mode).
+make_dir() {
+  [ -d "$1" ] && return 0
+  make_dir "$(dirname "$1")"
+  install -d -m 755 "$1"
+}
+
 if [ "$uninstall" -eq 1 ]; then
-  rm -f "$prefix/bin/pcmon" "$prefix/bin/pcmon-sensors" \
-    "$prefix/share/applications/io.github.adamjeremy_sk.Pcmon.desktop" \
-    "$prefix/share/icons/hicolor/scalable/apps/pcmon.svg" \
-    "$prefix/share/icons/hicolor/512x512/apps/pcmon.png"
+  for f in "${files[@]}"; do
+    rm -f "$prefix/$f"
+  done
   refresh_caches
   printf 'Removed pcmon from %s (settings in ~/.config/pcmon were kept).\n' "$prefix"
   exit 0
 fi
+
+for f in "${files[@]}"; do
+  [ -f "$here/$f" ] || { printf 'This release is incomplete: %s is missing.\n' "$f" >&2; exit 1; }
+done
 
 if command -v ldd >/dev/null 2>&1 && ldd "$here/bin/pcmon" 2>/dev/null | grep -q 'not found'; then
   printf 'pcmon needs libraries that are missing:\n' >&2
@@ -46,8 +67,16 @@ if command -v ldd >/dev/null 2>&1 && ldd "$here/bin/pcmon" 2>/dev/null | grep -q
   exit 1
 fi
 
-mkdir -p "$prefix"
-cp -a "$here/bin" "$here/share" "$prefix/"
+# install(1), not cp -a: the copies belong to whoever runs this script (root under sudo), never
+# to whoever unpacked the zip, and existing folders such as /usr/local/bin are not touched.
+for f in "${files[@]}"; do
+  case "$f" in
+    bin/*) mode=755 ;;
+    *) mode=644 ;;
+  esac
+  make_dir "$prefix/$(dirname "$f")"
+  install -m "$mode" "$here/$f" "$prefix/$f"
+done
 refresh_caches
 
 printf 'Installed pcmon to %s\n' "$prefix"
