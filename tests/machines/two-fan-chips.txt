@@ -1,0 +1,143 @@
+pcmon-capture 1
+# SYNTHETIC: written by hand for pcmon's tests, not captured from a real machine. The
+# values are plausible for the machine described, not measured. Format: src/core/capture.h.
+#
+# An Intel Core i7-10700KF desktop (coretemp, no integrated GPU) with an NVIDIA GeForce RTX
+# 3070 (proprietary driver: nothing in sysfs but the card, so the nvidia-smi and lspci output
+# a real capture of "/" would hold is included), two Nuvoton chips that are both called
+# nct6775 (platform devices nct6775.656 with fan1-fan3 and nct6775.2592 with fan1, and a fan2
+# that fails to read), an NZXT RGB & Fan Controller on USB (nzxtsmart2, fan1-fan3), and a
+# swap file.
+# /proc: stat keeps only its "cpu " line, cpuinfo only its first "model name" line
+file proc/stat
+|cpu  1840522 920 401877 29910234 30122 0 8240 0 0 0
+file proc/cpuinfo
+|model name	: Intel(R) Core(TM) i7-10700KF CPU @ 3.80GHz
+file proc/meminfo
+|MemTotal:       32765608 kB
+|MemFree:        14220176 kB
+|MemAvailable:   25118844 kB
+|Buffers:          352208 kB
+|Cached:         10120564 kB
+|SwapCached:            0 kB
+|Active:          7380212 kB
+|Inactive:        9426340 kB
+|SwapTotal:       2097148 kB
+|SwapFree:        2097148 kB
+|Dirty:                96 kB
+|Shmem:            388104 kB
+file proc/swaps
+|Filename				Type		Size		Used		Priority
+|/swap.img                               file		2097148		0		-2
+file proc/sys/vm/swappiness
+|60
+# hwmon chips
+link sys/class/hwmon/hwmon0 ../../devices/platform/coretemp.0/hwmon/hwmon0
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/name
+|coretemp
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp1_input
+|41000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp1_label
+|Package id 0
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp1_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp1_max
+|80000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp2_input
+|38000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp2_label
+|Core 0
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp2_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp2_max
+|80000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp3_input
+|40000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp3_label
+|Core 1
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp3_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp3_max
+|80000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp4_input
+|37000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp4_label
+|Core 2
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp4_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp4_max
+|80000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp5_input
+|39000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp5_label
+|Core 3
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp5_crit
+|100000
+file sys/devices/platform/coretemp.0/hwmon/hwmon0/temp5_max
+|80000
+link sys/devices/platform/coretemp.0/hwmon/hwmon0/device ../../../coretemp.0
+link sys/class/hwmon/hwmon1 ../../devices/platform/nct6775.656/hwmon/hwmon1
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/name
+|nct6775
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/temp1_input
+|33000
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/temp1_label
+|SYSTIN
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/temp1_max
+|80000
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/temp2_input
+|40500
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/temp2_label
+|CPUTIN
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/temp2_max
+|80000
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/fan1_input
+|1210
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/fan2_input
+|905
+file sys/devices/platform/nct6775.656/hwmon/hwmon1/fan3_input
+|688
+link sys/devices/platform/nct6775.656/hwmon/hwmon1/device ../../../nct6775.656
+link sys/class/hwmon/hwmon2 ../../devices/platform/nct6775.2592/hwmon/hwmon2
+file sys/devices/platform/nct6775.2592/hwmon/hwmon2/name
+|nct6775
+file sys/devices/platform/nct6775.2592/hwmon/hwmon2/temp1_input
+|30500
+file sys/devices/platform/nct6775.2592/hwmon/hwmon2/temp1_label
+|SYSTIN
+file sys/devices/platform/nct6775.2592/hwmon/hwmon2/temp1_max
+|80000
+file sys/devices/platform/nct6775.2592/hwmon/hwmon2/fan1_input
+|1450
+unreadable sys/devices/platform/nct6775.2592/hwmon/hwmon2/fan2_input EIO
+link sys/devices/platform/nct6775.2592/hwmon/hwmon2/device ../../../nct6775.2592
+link sys/class/hwmon/hwmon3 ../../devices/pci0000:00/0000:00:14.0/usb1/1-11/1-11:1.0/0003:1E71:2006.0003/hwmon/hwmon3
+file sys/devices/pci0000:00/0000:00:14.0/usb1/1-11/1-11:1.0/0003:1E71:2006.0003/hwmon/hwmon3/name
+|nzxtsmart2
+file sys/devices/pci0000:00/0000:00:14.0/usb1/1-11/1-11:1.0/0003:1E71:2006.0003/hwmon/hwmon3/fan1_input
+|820
+file sys/devices/pci0000:00/0000:00:14.0/usb1/1-11/1-11:1.0/0003:1E71:2006.0003/hwmon/hwmon3/fan2_input
+|815
+file sys/devices/pci0000:00/0000:00:14.0/usb1/1-11/1-11:1.0/0003:1E71:2006.0003/hwmon/hwmon3/fan3_input
+|0
+link sys/devices/pci0000:00/0000:00:14.0/usb1/1-11/1-11:1.0/0003:1E71:2006.0003/hwmon/hwmon3/device ../../../0003:1E71:2006.0003
+# GPUs (the cards, not their connectors)
+link sys/class/drm/card0 ../../devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0
+link sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/drm/card0/device ../../../0000:01:00.0
+file sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/vendor
+|0x10de
+file sys/devices/pci0000:00/0000:00:01.0/0000:01:00.0/uevent
+|DRIVER=nvidia
+|PCI_CLASS=30000
+|PCI_ID=10DE:2484
+|PCI_SUBSYS_ID=1043:87BA
+|PCI_SLOT_NAME=0000:01:00.0
+|MODALIAS=pci:v000010DEd00002484sv00001043sd000087BAbc03sc00i00
+# thermal zones
+# helper programs (pcmon reads these only on the real machine)
+# lspci -mm -s 0000:01:00.0
+extra lspci:0000:01:00.0
+|01:00.0 "VGA compatible controller" "NVIDIA Corporation" "GA104 [GeForce RTX 3070]" -ra1 "ASUSTeK Computer Inc." "Device 87ba"
+# nvidia-smi --query-gpu=pci.bus_id,name,temperature.gpu,memory.used,memory.total,fan.speed,utilization.gpu --format=csv,noheader,nounits
+extra nvidia-smi
+|00000000:01:00.0, NVIDIA GeForce RTX 3070, 47, 812, 8192, 30, 4
