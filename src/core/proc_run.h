@@ -6,6 +6,7 @@
 
 #include <glib.h>
 
-// Runs argv (argv[0] is looked up in PATH), waits at most timeout_ms and returns its standard
-// output. NULL when the program cannot be started, is killed for running too long, or fails.
+// Runs argv (argv[0] is looked up in PATH) and returns its standard output. timeout_ms limits
+// the whole call, reading and waiting for the exit alike; a program still running then is killed.
+// NULL unless the program ran and exited normally with status 0 in time.
 char *pc_run_capture(char *const *argv, int timeout_ms);

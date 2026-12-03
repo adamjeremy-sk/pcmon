@@ -6,7 +6,7 @@ target_include_directories(pcmon_test_support PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}
 target_link_libraries(pcmon_test_support PUBLIC pcmon_core PRIVATE pcmon_warnings)
 
 foreach(name IN ITEMS test_fsread test_hwmon test_cpu test_ram test_gpu test_sensors
-                      test_settings test_format)
+                      test_settings test_format test_proc_run)
     add_executable(${name} ${name}.c)
     target_link_libraries(${name} PRIVATE pcmon_test_support pcmon_warnings)
     add_test(NAME ${name} COMMAND ${name})
