@@ -76,7 +76,7 @@ Prints every sensor it found as JSON. If something is missing from the window, c
 
 ## Options
 
-- `--interval SECONDS`: time between updates, 0.1 to 3600 (default 1). A value that is not a number, or is above 3600, is refused with an error.
+- `--interval SECONDS`: time between updates, 0.1 to 3600 (default 1). Smaller values are raised to 0.1. A value that is not a number, or is above 3600, is refused with an error.
 - **Options** button in the window:
   - Theme: System, Light or Dark (Dark and Light switch the GTK theme's dark variant; System leaves the desktop's choice alone)
   - Always on top (X11 only), and opacity (30-100%, only while on top)

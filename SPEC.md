@@ -24,7 +24,7 @@ Behaviour:
 - **Fan keys** are stable: `<chip>/fan<N>`, from the hwmon chip name and the `fanN_input` file (for example `nct6687/fan1`). If two chips have the same name, the key includes the device: `<chip>@<device>/fan<N>`. `pcmon-sensors` prints the key as each fan's `"id"`.
 - **Named fans are always shown, even at 0 RPM**, so a stopped fan stands out. Unnamed system fans show under their sensor label (for example `nct6687 fan1`) while spinning and are hidden at 0 RPM (empty headers report 0). GPU fans are always shown, since 0 RPM is normal at idle.
 - **Colours:** temperatures turn orange at 75% and red at 90% of the sensor's own critical temperature; VRAM, RAM and load turn orange at 70% and red at 90%.
-- **Refresh:** every 1 second. `--interval` accepts 0.1 to 3600 seconds; a value that is not a number, or is above 3600, exits with an error.
+- **Refresh:** every 1 second. `--interval` accepts 0.1 to 3600 seconds (smaller values are raised to 0.1); a value that is not a number, or is above 3600, exits with an error.
 - **Options** (saved in `~/.config/pcmon/settings.ini`): Theme (System / Light / Dark, default System), Always on top, opacity slider (30-100%, enabled only while on top), show or hide the "shared with system RAM" line, and fan names. With that line off, an integrated GPU that has nothing else to show is hidden entirely.
 - **A settings file that cannot be parsed** is not lost: pcmon prints an error, keeps a copy as `settings.ini.bad`, and starts with the defaults.
 
