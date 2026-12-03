@@ -67,20 +67,39 @@ GHashTable *pc_parse_nvidia_smi(const char *text) {
 }
 
 struct PcNvidiaCache {
-    gboolean enabled;
+    PcSmiRun run; // NULL: never ask
+    gpointer run_data;
     gint64 taken_at;
     GHashTable *table;
 };
 
-PcNvidiaCache *pc_nvidia_cache_new(gboolean enabled) {
+// The real program; NULL when it is not installed or fails.
+static char *run_nvidia_smi(gpointer data) {
+    (void)data;
+    char *smi = g_find_program_in_path("nvidia-smi");
+    if (smi == NULL) {
+        return NULL;
+    }
+    char *argv[] = {smi, "--query-gpu=" PC_SMI_QUERY, "--format=csv,noheader,nounits", NULL};
+    char *out = pc_run_capture(argv, 2000);
+    g_free(smi);
+    return out;
+}
+
+PcNvidiaCache *pc_nvidia_cache_new_with(PcSmiRun run, gpointer data) {
     PcNvidiaCache *c = g_new0(PcNvidiaCache, 1);
-    c->enabled = enabled;
+    c->run = run;
+    c->run_data = data;
     c->table = pc_parse_nvidia_smi(NULL);
     return c;
 }
 
+PcNvidiaCache *pc_nvidia_cache_new(gboolean enabled) {
+    return pc_nvidia_cache_new_with(enabled ? run_nvidia_smi : NULL, NULL);
+}
+
 const GHashTable *pc_nvidia_cache_get(PcNvidiaCache *cache) {
-    if (!cache->enabled) {
+    if (cache->run == NULL) {
         return cache->table;
     }
     gint64 now = g_get_monotonic_time();
@@ -88,19 +107,10 @@ const GHashTable *pc_nvidia_cache_get(PcNvidiaCache *cache) {
         return cache->table;
     }
     cache->taken_at = now;
+    char *out = cache->run(cache->run_data);
     g_hash_table_unref(cache->table);
-    cache->table = NULL;
-    char *smi = g_find_program_in_path("nvidia-smi");
-    if (smi != NULL) {
-        char *argv[] = {smi, "--query-gpu=" PC_SMI_QUERY, "--format=csv,noheader,nounits", NULL};
-        char *out = pc_run_capture(argv, 2000);
-        cache->table = pc_parse_nvidia_smi(out);
-        g_free(out);
-        g_free(smi);
-    }
-    if (cache->table == NULL) {
-        cache->table = pc_parse_nvidia_smi(NULL);
-    }
+    cache->table = pc_parse_nvidia_smi(out); // empty when out is NULL
+    g_free(out);
     return cache->table;
 }
 

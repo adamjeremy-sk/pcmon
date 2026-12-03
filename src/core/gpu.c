@@ -64,6 +64,13 @@ PcGpuReader *pc_gpu_reader_new(const char *sys_root, gboolean run_helpers) {
     return r;
 }
 
+PcGpuReader *pc_gpu_reader_new_with_smi(const char *sys_root, PcSmiRun run, gpointer data) {
+    PcGpuReader *r = pc_gpu_reader_new(sys_root, FALSE);
+    pc_nvidia_cache_free(r->smi);
+    r->smi = pc_nvidia_cache_new_with(run, data);
+    return r;
+}
+
 void pc_gpu_reader_free(PcGpuReader *reader) {
     if (reader == NULL) {
         return;
@@ -98,6 +105,16 @@ static gboolean is_card_name(const char *name) {
         }
     }
     return TRUE;
+}
+
+// Intel's integrated GPU is always at PCI 0000:00:02.<function>. i915 and xe report no VRAM
+// size for discrete cards (Arc) either, so the slot is what tells the two apart.
+static gboolean is_intel_igpu_slot(const char *slot) {
+    if (slot == NULL || !g_str_has_prefix(slot, "0000:00:02.")) {
+        return FALSE;
+    }
+    const char *function = slot + strlen("0000:00:02.");
+    return g_ascii_isdigit(function[0]) && function[1] == '\0';
 }
 
 // PCI_SLOT_NAME from the device's uevent file, lower case; NULL when there is none.
@@ -188,7 +205,7 @@ static void apply_nvidia(PcGpu *gpu, const PcNvidiaGpu *s) {
     }
 }
 
-static PcGpu *read_card(PcGpuReader *r, const char *card, const GHashTable *smi, char **dev_out) {
+static PcGpu *read_card(PcGpuReader *r, const char *card, char **dev_out) {
     char *dev = g_build_filename(card, "device", NULL);
     char *vendor_path = g_build_filename(dev, "vendor", NULL);
     char *vendor_text = pc_read_text(vendor_path);
@@ -225,21 +242,35 @@ static PcGpu *read_card(PcGpuReader *r, const char *card, const GHashTable *smi,
     }
     g_ptr_array_unref(hw);
 
-    const PcNvidiaGpu *s =
-        gpu->slot != NULL ? g_hash_table_lookup((GHashTable *)smi, gpu->slot) : NULL;
-    if (s != NULL) {
-        apply_nvidia(gpu, s); // the proprietary driver exposes nothing through sysfs
-    }
     // Integrated Intel graphics use system RAM and have no dedicated VRAM.
-    gpu->shared_memory =
-        strcmp(vendor, "Intel") == 0 && (!gpu->vram_total.set || gpu->vram_total.value == 0);
+    gpu->shared_memory = strcmp(vendor, "Intel") == 0 && is_intel_igpu_slot(gpu->slot) &&
+                         (!gpu->vram_total.set || gpu->vram_total.value == 0);
     *dev_out = dev;
     return gpu;
 }
 
+// The proprietary NVIDIA driver exposes nothing through sysfs, so nvidia-smi fills in. It is only
+// asked when a card has NVIDIA's vendor id (0x10de), not on every machine that has it installed.
+static void apply_nvidia_smi(PcGpuReader *r, GPtrArray *gpus) {
+    gboolean any = FALSE;
+    for (guint i = 0; i < gpus->len && !any; i++) {
+        any = strcmp(((const PcGpu *)g_ptr_array_index(gpus, i))->vendor, "NVIDIA") == 0;
+    }
+    if (!any) {
+        return;
+    }
+    GHashTable *smi = (GHashTable *)pc_nvidia_cache_get(r->smi);
+    for (guint i = 0; i < gpus->len; i++) {
+        PcGpu *gpu = g_ptr_array_index(gpus, i);
+        const PcNvidiaGpu *s = gpu->slot != NULL ? g_hash_table_lookup(smi, gpu->slot) : NULL;
+        if (s != NULL) {
+            apply_nvidia(gpu, s);
+        }
+    }
+}
+
 GPtrArray *pc_gpu_reader_read(PcGpuReader *reader, GHashTable *devs) {
     GPtrArray *gpus = g_ptr_array_new_with_free_func((GDestroyNotify)pc_gpu_free);
-    const GHashTable *smi = pc_nvidia_cache_get(reader->smi);
     char *drm = g_build_filename(reader->sys, "class", "drm", NULL);
     GPtrArray *cards = pc_glob_dir(drm, "card*");
     g_free(drm);
@@ -252,7 +283,7 @@ GPtrArray *pc_gpu_reader_read(PcGpuReader *reader, GHashTable *devs) {
             continue;
         }
         char *dev = NULL;
-        PcGpu *gpu = read_card(reader, card, smi, &dev);
+        PcGpu *gpu = read_card(reader, card, &dev);
         if (gpu == NULL) {
             continue;
         }
@@ -263,5 +294,6 @@ GPtrArray *pc_gpu_reader_read(PcGpuReader *reader, GHashTable *devs) {
         g_free(dev);
     }
     g_ptr_array_unref(cards);
+    apply_nvidia_smi(reader, gpus);
     return gpus;
 }

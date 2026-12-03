@@ -128,6 +128,112 @@ static void test_unknown_vendor_and_name_fallback(void) {
     pc_fixture_remove(root);
 }
 
+// Stands in for nvidia-smi and counts how often the reader asks it.
+typedef struct {
+    guint calls;
+    const char *output;
+} FakeSmi;
+
+static char *fake_smi(gpointer data) {
+    FakeSmi *smi = data;
+    smi->calls++;
+    return g_strdup(smi->output);
+}
+
+#define SMI_3070 "00000000:01:00.0, NVIDIA GeForce RTX 3070, 54, 1024, 8192, 35, 12\n"
+
+// The fixture has Intel and AMD cards only: nvidia-smi is not asked, even when it would answer.
+static void test_smi_not_asked_without_nvidia_card(void) {
+    char *root = pc_fixture_make();
+    char *sys = g_build_filename(root, "sys", NULL);
+    FakeSmi smi = {0, SMI_3070};
+    PcGpuReader *reader = pc_gpu_reader_new_with_smi(sys, fake_smi, &smi);
+    GPtrArray *gpus = pc_gpu_reader_read(reader, NULL);
+    g_assert_cmpuint(gpus->len, ==, 2);
+    g_assert_cmpuint(smi.calls, ==, 0);
+    g_ptr_array_unref(gpus);
+    pc_gpu_reader_free(reader);
+    g_free(sys);
+    pc_fixture_remove(root);
+}
+
+static void test_smi_asked_for_nvidia_card(void) {
+    char *root = pc_fixture_make();
+    pc_fixture_write(root, "sys/class/drm/card0/device/vendor", "0x10de\n");
+    pc_fixture_write(root, "sys/class/drm/card0/device/uevent", "PCI_SLOT_NAME=0000:01:00.0\n");
+    char *sys = g_build_filename(root, "sys", NULL);
+    FakeSmi smi = {0, SMI_3070};
+    PcGpuReader *reader = pc_gpu_reader_new_with_smi(sys, fake_smi, &smi);
+    GPtrArray *gpus = pc_gpu_reader_read(reader, NULL);
+    g_assert_cmpuint(smi.calls, ==, 1);
+    g_assert_cmpuint(gpus->len, ==, 3);
+    const PcGpu *nv = g_ptr_array_index(gpus, 0);
+    g_assert_cmpstr(nv->vendor, ==, "NVIDIA");
+    g_assert_cmpstr(nv->name, ==, "NVIDIA GeForce RTX 3070");
+    g_assert_false(nv->shared_memory);
+    g_assert_cmpuint(nv->temps->len, ==, 1);
+    g_assert_cmpfloat(((const PcTemp *)g_ptr_array_index(nv->temps, 0))->value, ==, 54.0);
+    g_assert_cmpfloat(nv->vram_total.value, ==, 8589934592.0);
+    g_assert_cmpfloat(nv->load.value, ==, 12.0);
+    g_assert_cmpuint(nv->fans->len, ==, 1);
+    g_assert_true(((const PcFan *)g_ptr_array_index(nv->fans, 0))->percent);
+    const PcGpu *amd = g_ptr_array_index(gpus, 2); // not in the nvidia-smi answer: unchanged
+    g_assert_cmpstr(amd->name, ==, "AMD Radeon RX 7900 XTX");
+    g_assert_cmpuint(amd->temps->len, ==, 3);
+    g_ptr_array_unref(gpus);
+    gpus = pc_gpu_reader_read(reader, NULL); // within two seconds: the cached answer is used
+    g_assert_cmpuint(smi.calls, ==, 1);
+    g_ptr_array_unref(gpus);
+    pc_gpu_reader_free(reader);
+    g_free(sys);
+    pc_fixture_remove(root);
+}
+
+// Only an Intel GPU at 0000:00:02.x is integrated. i915 and xe give a discrete card (Arc) no
+// VRAM size either, so it must not be taken for one that shares system RAM.
+static void test_intel_shared_memory_by_slot(void) {
+    static const struct {
+        const char *slot; // NULL: no PCI_SLOT_NAME
+        gboolean shared;
+    } cases[] = {
+        {"0000:03:00.0", FALSE}, // a discrete card (Arc)
+        {"0000:00:02.0", TRUE},  // the integrated GPU
+        {"0000:00:02.1", TRUE},  // a virtual function of it (SR-IOV)
+        {"0001:00:02.0", FALSE}, // another PCI domain
+        {"0000:01:02.0", FALSE}, // another bus
+        {NULL, FALSE},
+    };
+    char *root = g_dir_make_tmp("pcmon-gpu-XXXXXX", NULL);
+    g_assert_nonnull(root);
+    for (guint i = 0; i < G_N_ELEMENTS(cases); i++) {
+        char *dir = g_strdup_printf("sys/class/drm/card%u/device", i);
+        char *vendor = g_strconcat(dir, "/vendor", NULL);
+        pc_fixture_write(root, vendor, "0x8086\n");
+        if (cases[i].slot != NULL) {
+            char *uevent = g_strconcat(dir, "/uevent", NULL);
+            char *text = g_strdup_printf("DRIVER=i915\nPCI_SLOT_NAME=%s\n", cases[i].slot);
+            pc_fixture_write(root, uevent, text);
+            g_free(uevent);
+            g_free(text);
+        }
+        g_free(vendor);
+        g_free(dir);
+    }
+    char *sys = g_build_filename(root, "sys", NULL);
+    PcGpuReader *reader = pc_gpu_reader_new(sys, FALSE);
+    GPtrArray *gpus = pc_gpu_reader_read(reader, NULL);
+    g_assert_cmpuint(gpus->len, ==, G_N_ELEMENTS(cases));
+    for (guint i = 0; i < gpus->len; i++) {
+        const PcGpu *gpu = g_ptr_array_index(gpus, i);
+        g_assert_cmpstr(gpu->slot, ==, cases[i].slot);
+        g_assert_cmpint(gpu->shared_memory, ==, cases[i].shared);
+    }
+    g_ptr_array_unref(gpus);
+    pc_gpu_reader_free(reader);
+    g_free(sys);
+    pc_fixture_remove(root);
+}
+
 int main(int argc, char **argv) {
     g_test_init(&argc, &argv, NULL);
     g_test_add_func("/gpu/pretty_gpu_name", test_pretty_gpu_name);
@@ -135,5 +241,9 @@ int main(int argc, char **argv) {
     g_test_add_func("/gpu/reader_finds_both_gpus", test_reader_finds_both_gpus);
     g_test_add_func("/gpu/card_without_vendor_is_skipped", test_card_without_vendor_is_skipped);
     g_test_add_func("/gpu/unknown_vendor_and_name_fallback", test_unknown_vendor_and_name_fallback);
+    g_test_add_func("/gpu/smi_not_asked_without_nvidia_card",
+                    test_smi_not_asked_without_nvidia_card);
+    g_test_add_func("/gpu/smi_asked_for_nvidia_card", test_smi_asked_for_nvidia_card);
+    g_test_add_func("/gpu/intel_shared_memory_by_slot", test_intel_shared_memory_by_slot);
     return g_test_run();
 }
