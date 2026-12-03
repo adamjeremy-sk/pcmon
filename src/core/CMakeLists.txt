@@ -9,3 +9,5 @@ target_link_libraries(pcmon_core PUBLIC PkgConfig::GLIB2 PRIVATE pcmon_warnings)
 
 add_executable(pcmon-sensors sensors_dump.c)
 target_link_libraries(pcmon-sensors PRIVATE pcmon_core pcmon_warnings)
+# Plain C, no GLib: also compiled into pcmon-swap-helper (src/helper).
+target_sources(pcmon_core PRIVATE swapplan.c)

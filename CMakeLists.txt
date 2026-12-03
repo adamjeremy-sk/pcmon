@@ -27,6 +27,7 @@ pkg_check_modules(GLIB2 REQUIRED IMPORTED_TARGET glib-2.0)
 
 add_subdirectory(src/core)
 if(PCMON_BUILD_UI)
+    add_subdirectory(src/helper) # only the window uses it
     add_subdirectory(src/ui)
 endif()
 if(PCMON_BUILD_TESTS)
