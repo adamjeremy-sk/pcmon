@@ -69,13 +69,55 @@ static PcOpt cpu_load(PcSensors *s) {
     return pc_cpu_load(&prev, &cur, &load) ? pc_some(load) : pc_none();
 }
 
+// The hwmon name of dir, or the folder name when it has none.
+static char *chip_name(const char *dir) {
+    char *name_path = g_build_filename(dir, "name", NULL);
+    char *chip = pc_read_text(name_path);
+    g_free(name_path);
+    if (chip == NULL || chip[0] == '\0') {
+        g_free(chip);
+        chip = g_path_get_basename(dir);
+    }
+    return chip;
+}
+
+// "<chip>@<device>", for a chip whose name another fan chip shares. The device (such as
+// "nct6687.2592" or "0000:00:1f.3") stays the same across boots, unlike the hwmonN folder, which
+// is used only when there is no device link.
+static char *prefix_with_device(const char *dir, const char *chip) {
+    char *link = g_build_filename(dir, "device", NULL);
+    char *device;
+    if (g_file_test(link, G_FILE_TEST_IS_SYMLINK) && g_file_test(link, G_FILE_TEST_EXISTS)) {
+        char *real = pc_realpath(link);
+        device = g_path_get_basename(real);
+        g_free(real);
+    } else {
+        device = g_path_get_basename(dir);
+    }
+    char *prefix = g_strdup_printf("%s@%s", chip, device);
+    g_free(device);
+    g_free(link);
+    return prefix;
+}
+
+// Whether dir has fan*_input files, readable or not, so a fan that fails to read for a moment
+// does not change the ids of another chip's fans.
+static gboolean has_fan_inputs(const char *dir) {
+    GPtrArray *inputs = pc_glob_dir(dir, "fan*_input");
+    gboolean any = inputs->len > 0;
+    g_ptr_array_unref(inputs);
+    return any;
+}
+
 // Every hwmon fan that does not belong to a GPU, including 0 RPM ones (the window decides
-// what to hide).
+// what to hide). Fan ids start with the chip name, plus the device when two chips share it.
 static GPtrArray *system_fans(const PcSensors *s, const GHashTable *gpu_devs) {
-    GPtrArray *fans = pc_fan_array_new();
     char *hwmon_root = g_build_filename(s->sys, "class", "hwmon", NULL);
     GPtrArray *dirs = pc_glob_dir(hwmon_root, "hwmon*");
     g_free(hwmon_root);
+    GPtrArray *chip_dirs = g_ptr_array_new();                     // borrowed from dirs
+    GPtrArray *chips = g_ptr_array_new_with_free_func(g_free);    // their names, same order
+    GHashTable *uses = g_hash_table_new(g_str_hash, g_str_equal); // name -> number of chips
     for (guint i = 0; i < dirs->len; i++) {
         const char *dir = g_ptr_array_index(dirs, i);
         char *device = g_build_filename(dir, "device", NULL);
@@ -83,23 +125,31 @@ static GPtrArray *system_fans(const PcSensors *s, const GHashTable *gpu_devs) {
         g_free(device);
         gboolean is_gpu = g_hash_table_contains((GHashTable *)gpu_devs, real);
         g_free(real);
-        if (is_gpu) {
+        if (is_gpu || !has_fan_inputs(dir)) {
             continue;
         }
-        char *name_path = g_build_filename(dir, "name", NULL);
-        char *chip = pc_read_text(name_path);
-        g_free(name_path);
-        if (chip == NULL || chip[0] == '\0') {
-            g_free(chip);
-            chip = g_path_get_basename(dir);
-        }
-        GPtrArray *found = pc_hwmon_fans(dir, chip);
-        g_free(chip);
+        char *chip = chip_name(dir);
+        g_ptr_array_add(chip_dirs, (gpointer)dir);
+        g_ptr_array_add(chips, chip);
+        guint count = GPOINTER_TO_UINT(g_hash_table_lookup(uses, chip));
+        g_hash_table_insert(uses, chip, GUINT_TO_POINTER(count + 1));
+    }
+    GPtrArray *fans = pc_fan_array_new();
+    for (guint i = 0; i < chips->len; i++) {
+        const char *dir = g_ptr_array_index(chip_dirs, i);
+        const char *chip = g_ptr_array_index(chips, i);
+        gboolean shared = GPOINTER_TO_UINT(g_hash_table_lookup(uses, chip)) > 1;
+        char *prefix = shared ? prefix_with_device(dir, chip) : g_strdup(chip);
+        GPtrArray *found = pc_hwmon_fans(dir, prefix);
+        g_free(prefix);
         for (guint k = 0; k < found->len; k++) {
             g_ptr_array_add(fans, g_steal_pointer(&g_ptr_array_index(found, k)));
         }
         g_ptr_array_unref(found);
     }
+    g_hash_table_unref(uses);
+    g_ptr_array_unref(chips);
+    g_ptr_array_unref(chip_dirs);
     g_ptr_array_unref(dirs);
     return fans;
 }

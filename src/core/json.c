@@ -88,6 +88,10 @@ static void put_fan(GString *out, const PcFan *f, int depth) {
     put_string(out, f->label);
     g_string_append(out, ",\n");
     indent(out, depth + 1);
+    g_string_append(out, "\"id\": ");
+    put_string(out, f->id);
+    g_string_append(out, ",\n");
+    indent(out, depth + 1);
     g_string_append(out, "\"value\": ");
     put_number(out, f->value);
     g_string_append(out, ",\n");

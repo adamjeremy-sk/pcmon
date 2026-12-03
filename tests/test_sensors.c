@@ -10,6 +10,20 @@
 #include "core/sensors.h"
 #include "fixture.h"
 
+static const PcFan *fan_at(const GPtrArray *fans, guint index) {
+    return g_ptr_array_index((GPtrArray *)fans, index);
+}
+
+static const PcGpu *gpu_by_vendor(const PcSnapshot *snap, const char *vendor) {
+    for (guint i = 0; i < snap->gpus->len; i++) {
+        const PcGpu *gpu = g_ptr_array_index(snap->gpus, i);
+        if (g_strcmp0(gpu->vendor, vendor) == 0) {
+            return gpu;
+        }
+    }
+    return NULL;
+}
+
 static void test_snapshot_of_the_fixture_machine(void) {
     char *root = pc_fixture_make();
     PcSensors *sensors = pc_sensors_new(root);
@@ -25,13 +39,63 @@ static void test_snapshot_of_the_fixture_machine(void) {
     // The AMD GPU's fan belongs to the GPU, so it is not a system fan. The chip without a
     // name file is listed under the folder's name. The stopped fan is still reported.
     g_assert_cmpuint(snap->fans->len, ==, 5);
-    g_assert_cmpstr(((const PcFan *)g_ptr_array_index(snap->fans, 0))->label, ==, "nct6687 fan1");
-    g_assert_cmpfloat(((const PcFan *)g_ptr_array_index(snap->fans, 1))->value, ==, 0.0);
-    g_assert_cmpstr(((const PcFan *)g_ptr_array_index(snap->fans, 4))->label, ==, "hwmon11 fan1");
+    g_assert_cmpstr(fan_at(snap->fans, 0)->label, ==, "nct6687 fan1");
+    g_assert_cmpfloat(fan_at(snap->fans, 1)->value, ==, 0.0);
+    g_assert_cmpstr(fan_at(snap->fans, 4)->label, ==, "hwmon11 fan1");
+    // Two chips with a fan1 give two different ids; a labelled fan keeps its fanN id.
+    g_assert_cmpstr(fan_at(snap->fans, 0)->id, ==, "nct6687/fan1");
+    g_assert_cmpstr(fan_at(snap->fans, 3)->label, ==, "nct6687 Top case");
+    g_assert_cmpstr(fan_at(snap->fans, 3)->id, ==, "nct6687/fan7");
+    g_assert_cmpstr(fan_at(snap->fans, 4)->id, ==, "hwmon11/fan1");
+    // A GPU's own fans have no chip prefix.
+    const PcGpu *amd = gpu_by_vendor(snap, "AMD");
+    g_assert_nonnull(amd);
+    g_assert_cmpuint(amd->fans->len, ==, 1);
+    g_assert_cmpstr(fan_at(amd->fans, 0)->label, ==, "fan1");
+    g_assert_cmpstr(fan_at(amd->fans, 0)->id, ==, "fan1");
 
     g_assert_true(snap->ram.present);
     g_assert_cmpfloat(snap->ram.total, ==, 32575916.0 * 1024);
     g_assert_cmpfloat(snap->ram.used, ==, (32575916.0 - 20000000.0) * 1024);
+
+    pc_snapshot_free(snap);
+    pc_sensors_free(sensors);
+    pc_fixture_remove(root);
+}
+
+#define NCT_DEV "sys/devices/platform/nct6687.2592"
+
+// A second fan chip called nct6687 (the fixture's hwmon3 is one): both get their device in the
+// id, and hwmon3, which has no device link, its folder name. A chip that shares a name only with
+// chips without fans keeps the plain name.
+static void test_chips_sharing_a_name_get_their_device_in_the_id(void) {
+    char *root = pc_fixture_make();
+    pc_fixture_write(root, NCT_DEV "/hwmon/hwmon20/name", "nct6687\n");
+    pc_fixture_write(root, NCT_DEV "/hwmon/hwmon20/fan1_input", "900\n");
+    pc_fixture_link(root, NCT_DEV "/hwmon/hwmon20/device", "../..");
+    pc_fixture_link(root, "sys/class/hwmon/hwmon20",
+                    "../../devices/platform/nct6687.2592/hwmon/hwmon20");
+    pc_fixture_write(root, "sys/class/hwmon/hwmon21/name", "it87\n");
+    pc_fixture_write(root, "sys/class/hwmon/hwmon21/temp1_input", "30000\n");
+    pc_fixture_write(root, "sys/class/hwmon/hwmon22/name", "it87\n");
+    pc_fixture_write(root, "sys/class/hwmon/hwmon22/fan1_input", "700\n");
+    PcSensors *sensors = pc_sensors_new(root);
+    PcSnapshot *snap = pc_sensors_collect(sensors);
+
+    g_assert_cmpuint(snap->fans->len, ==, 7);
+    g_assert_cmpstr(fan_at(snap->fans, 0)->label, ==, "nct6687@hwmon3 fan1");
+    g_assert_cmpstr(fan_at(snap->fans, 0)->id, ==, "nct6687@hwmon3/fan1");
+    g_assert_cmpstr(fan_at(snap->fans, 3)->id, ==, "nct6687@hwmon3/fan7");
+    g_assert_cmpstr(fan_at(snap->fans, 4)->id, ==, "hwmon11/fan1");
+    g_assert_cmpstr(fan_at(snap->fans, 5)->label, ==, "nct6687@nct6687.2592 fan1");
+    g_assert_cmpstr(fan_at(snap->fans, 5)->id, ==, "nct6687@nct6687.2592/fan1");
+    g_assert_cmpstr(fan_at(snap->fans, 6)->id, ==, "it87/fan1");
+    GHashTable *ids = g_hash_table_new(g_str_hash, g_str_equal);
+    for (guint i = 0; i < snap->fans->len; i++) {
+        g_hash_table_add(ids, fan_at(snap->fans, i)->id);
+    }
+    g_assert_cmpuint(g_hash_table_size(ids), ==, snap->fans->len); // all different
+    g_hash_table_unref(ids);
 
     pc_snapshot_free(snap);
     pc_sensors_free(sensors);
@@ -84,6 +148,10 @@ static void test_json_numbers_and_strings(void) {
     g_assert_nonnull(strstr(json, "\"value\": 33.5"));
     g_assert_nonnull(strstr(json, "\"vram_total\": 27632381952"));
     g_assert_nonnull(strstr(json, "\"shared_memory\": true"));
+    // Each fan's id comes right after its label.
+    g_assert_nonnull(strstr(json, "\"label\": \"nct6687 fan1\",\n      \"id\": \"nct6687/fan1\",\n"
+                                  "      \"value\": 858,"));
+    g_assert_nonnull(strstr(json, "\"label\": \"fan1\",\n          \"id\": \"fan1\",\n"));
     g_free(json);
     pc_snapshot_free(snap);
     pc_sensors_free(sensors);
@@ -97,5 +165,7 @@ int main(int argc, char **argv) {
     g_test_add_func("/sensors/cpu_load_between_two_reads", test_cpu_load_between_two_reads);
     g_test_add_func("/sensors/empty_machine", test_an_empty_machine_gives_an_empty_snapshot);
     g_test_add_func("/sensors/json_numbers_and_strings", test_json_numbers_and_strings);
+    g_test_add_func("/sensors/shared_chip_names",
+                    test_chips_sharing_a_name_get_their_device_in_the_id);
     return g_test_run();
 }

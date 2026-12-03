@@ -2,6 +2,8 @@
 // Copyright (C) 2026 Adam Hainstock (@adamjeremy-sk)
 // Tests for loading and saving settings.ini.
 
+#include <string.h>
+
 #include <glib.h>
 #include <glib/gstdio.h>
 
@@ -68,6 +70,41 @@ static void test_save_then_load(void) {
     g_free(path);
     pc_fixture_remove(root);
 }
+
+// Fan ids hold '/', '@', '.' and ':' (see pc_hwmon_fans); GKeyFile must keep them as they are.
+static void test_fan_ids_round_trip_as_keys(void) {
+    static const char *const kNames[][2] = {
+        {"nct6687/fan1", "CPU"},
+        {"nct6687@nct6687.2592/fan2", "Pump"},
+        {"corsaircpro@0003:1B1C:0C10.0005/fan4", "Top = case #2"},
+        {"it87@hwmon7/fan3", " Rear "}, // stored trimmed
+        {"fan1", "GPU"},
+    };
+    char *root = pc_fixture_make();
+    char *path = path_in(root, "settings.ini");
+    PcSettings *s = pc_settings_default();
+    for (gsize i = 0; i < G_N_ELEMENTS(kNames); i++) {
+        pc_settings_set_fan_name(s, kNames[i][0], kNames[i][1]);
+    }
+    pc_settings_save(s, path);
+    pc_settings_free(s);
+
+    char *text = NULL;
+    g_assert_true(g_file_get_contents(path, &text, NULL, NULL));
+    g_assert_nonnull(strstr(text, "\ncorsaircpro@0003:1B1C:0C10.0005/fan4=Top = case #2\n"));
+    g_free(text);
+    PcSettings *back = pc_settings_load(path);
+    g_assert_cmpuint(g_hash_table_size(back->fan_names), ==, G_N_ELEMENTS(kNames));
+    for (gsize i = 0; i < G_N_ELEMENTS(kNames); i++) {
+        char *expected = g_strstrip(g_strdup(kNames[i][1]));
+        g_assert_cmpstr(g_hash_table_lookup(back->fan_names, kNames[i][0]), ==, expected);
+        g_free(expected);
+    }
+    pc_settings_free(back);
+    g_free(path);
+    pc_fixture_remove(root);
+}
+
 static void test_theme_reads_any_case_and_ignores_junk(void) {
     char *root = pc_fixture_make();
     pc_fixture_write(root, "d.ini", "[window]\ntheme =  DARK \n");
@@ -202,6 +239,7 @@ int main(int argc, char **argv) {
     g_test_add_func("/settings/missing_file_gives_defaults",
                     test_missing_file_gives_defaults_quietly);
     g_test_add_func("/settings/save_then_load", test_save_then_load);
+    g_test_add_func("/settings/fan_ids_round_trip", test_fan_ids_round_trip_as_keys);
     g_test_add_func("/settings/theme", test_theme_reads_any_case_and_ignores_junk);
     g_test_add_func("/settings/empty_fan_list", test_an_empty_fan_list_round_trips);
     g_test_add_func("/settings/by_hand_edits", test_by_hand_edits_are_read_leniently);

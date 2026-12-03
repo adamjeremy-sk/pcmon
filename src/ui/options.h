@@ -20,5 +20,6 @@ void pc_options_free(PcOptions *options);
 // The "Options" button to place in the window.
 GtkWidget *pc_options_button(const PcOptions *options);
 
-// Adds a name box for this fan the first time it is seen. placeholder is the sensor's own label.
-void pc_options_ensure_fan(PcOptions *options, const char *fan_id, const char *placeholder);
+// Adds a name box for this fan the first time it is seen, beside label (the sensor's own label,
+// such as "nct6687 fan1"). The name is stored under fan_id (see pc_fan_id).
+void pc_options_ensure_fan(PcOptions *options, const char *fan_id, const char *label);

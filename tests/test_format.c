@@ -36,7 +36,7 @@ static void test_temp_frac(void) {
 }
 
 static void check_fan_text(double value, gboolean percent, const char *expected) {
-    PcFan f = {(char *)"fan1", value, percent};
+    PcFan f = {(char *)"fan1", value, percent, NULL};
     char *text = pc_format_fan(&f);
     g_assert_cmpstr(text, ==, expected);
     g_free(text);
@@ -53,7 +53,7 @@ static void test_format_fan(void) {
 }
 
 static void check_fan_name(const char *label, guint count, const char *expected) {
-    PcFan f = {(char *)label, 0, FALSE};
+    PcFan f = {(char *)label, 0, FALSE, NULL};
     char *text = pc_fan_name(&f, count);
     g_assert_cmpstr(text, ==, expected);
     g_free(text);
@@ -69,15 +69,22 @@ static void test_fan_name(void) {
     check_fan_name("nct6687 fan1", 2, "nct6687 fan1");
 }
 
+static void check_fan_id(const char *label, const char *id, const char *expected) {
+    PcFan f = {(char *)label, 0, FALSE, (char *)id};
+    char *text = pc_fan_id(&f);
+    g_assert_cmpstr(text, ==, expected);
+    g_free(text);
+}
+
 static void test_fan_id(void) {
-    PcFan f = {(char *)"nct6687 fan1", 0, FALSE};
-    char *id = pc_fan_id(&f);
-    g_assert_cmpstr(id, ==, "fan1");
-    g_free(id);
-    PcFan h = {(char *)"fan3", 0, FALSE};
-    id = pc_fan_id(&h);
-    g_assert_cmpstr(id, ==, "fan3");
-    g_free(id);
+    // The id set by pc_hwmon_fans wins; nothing is taken from the label.
+    check_fan_id("nct6687 fan1", "nct6687/fan1", "nct6687/fan1");
+    check_fan_id("dell_smm Processor Fan", "dell_smm/fan1", "dell_smm/fan1");
+    check_fan_id("nct6687@nct6687.2592 fan2", "nct6687@nct6687.2592/fan2",
+                 "nct6687@nct6687.2592/fan2");
+    // Without an id (an NVIDIA fan made from nvidia-smi), the whole label is the key.
+    check_fan_id("fan3", NULL, "fan3");
+    check_fan_id("asus_wmi_sensors Chassis Fan 2", NULL, "asus_wmi_sensors Chassis Fan 2");
 }
 
 int main(int argc, char **argv) {

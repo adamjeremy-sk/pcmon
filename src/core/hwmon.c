@@ -4,6 +4,8 @@
 
 #include "core/hwmon.h"
 
+#include <string.h>
+
 #include "core/fsread.h"
 
 // The text of dir/<prefix><index><suffix>, or NULL.
@@ -58,24 +60,53 @@ GPtrArray *pc_hwmon_temps(const char *dir) {
     return out;
 }
 
+// N of a ".../fanN_input" path, or -1 when the file name is not of that form.
+static int fan_input_index(const char *path) {
+    char *base = g_path_get_basename(path);
+    const char *digits = base + strlen("fan"); // the glob already matched "fan*_input"
+    char *end = NULL;
+    gint64 n = g_ascii_strtoll(digits, &end, 10);
+    int index =
+        g_ascii_isdigit(digits[0]) && g_str_equal(end, "_input") && n <= G_MAXINT ? (int)n : -1;
+    g_free(base);
+    return index;
+}
+
+// GKeyFile refuses keys holding '=', '[' or ']', reads a line starting with '#' as a comment and
+// breaks on control characters. Kernel names never hold them; should one, it becomes '_'.
+static void make_key_safe(char *key) {
+    for (char *p = key; *p != '\0'; p++) {
+        if (strchr("=[]#", *p) != NULL || g_ascii_iscntrl(*p)) {
+            *p = '_';
+        }
+    }
+}
+
 GPtrArray *pc_hwmon_fans(const char *dir, const char *prefix) {
+    gboolean prefixed = prefix != NULL && prefix[0] != '\0';
+    char *key = g_strstrip(g_strdup(prefixed ? prefix : ""));
+    make_key_safe(key);
     GPtrArray *out = pc_fan_array_new();
     GPtrArray *paths = pc_glob_dir(dir, "fan*_input");
     for (guint i = 0; i < paths->len; i++) {
         const char *path = g_ptr_array_index(paths, i);
-        int index = pc_tail_number(path);
+        int index = fan_input_index(path);
         gint64 rpm;
-        if (!pc_read_int(path, &rpm)) {
+        if (index < 0 || !pc_read_int(path, &rpm)) {
             continue;
         }
         char *label = label_or_default(dir, "fan", index);
-        char *full = (prefix != NULL && prefix[0] != '\0') ? g_strdup_printf("%s %s", prefix, label)
-                                                           : g_strdup(label);
+        char *full = prefixed ? g_strdup_printf("%s %s", prefix, label) : g_strdup(label);
         g_strstrip(full);
-        g_ptr_array_add(out, pc_fan_new(full, (double)rpm, FALSE));
+        PcFan *fan = pc_fan_new(full, (double)rpm, FALSE);
+        // The number comes from the file name: labels are free text and can repeat.
+        fan->id = key[0] != '\0' ? g_strdup_printf("%s/fan%d", key, index)
+                                 : g_strdup_printf("fan%d", index);
+        g_ptr_array_add(out, fan);
         g_free(full);
         g_free(label);
     }
     g_ptr_array_unref(paths);
+    g_free(key);
     return out;
 }

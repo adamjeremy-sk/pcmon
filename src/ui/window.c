@@ -127,8 +127,9 @@ static void render_fans(PcWindow *w, const PcSnapshot *snap) {
         const char *name = g_hash_table_lookup(w->settings->fan_names, id);
         if (name != NULL || f->value > 0) {
             char *text = pc_format_fan(f);
-            pc_row_update(pc_section_row(w->fans, f->label, name != NULL ? name : f->label), text,
-                          -1, 0, 0);
+            // Keyed by id: two fans can carry the same label.
+            pc_row_update(pc_section_row(w->fans, id, name != NULL ? name : f->label), text, -1, 0,
+                          0);
             g_free(text);
         }
         g_free(id);
