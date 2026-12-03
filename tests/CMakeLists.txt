@@ -15,6 +15,21 @@ foreach(name IN ITEMS test_fsread test_hwmon test_cpu test_ram test_gpu test_sen
     add_test(NAME ${name} COMMAND ${name})
 endforeach()
 
+# The swap rules shared with the root helper.
+add_executable(test_swap test_swap.c)
+target_link_libraries(test_swap PRIVATE pcmon_test_support pcmon_warnings)
+add_test(NAME test_swap COMMAND test_swap)
+
+# The helper's argument checks (the helper is built only with the window).
+if(TARGET pcmon-swap-helper)
+    add_executable(test_helper test_helper.c)
+    target_link_libraries(test_helper PRIVATE pcmon_test_support pcmon_warnings)
+    target_compile_definitions(test_helper
+                               PRIVATE PCMON_HELPER_PATH="$<TARGET_FILE:pcmon-swap-helper>")
+    add_dependencies(test_helper pcmon-swap-helper)
+    add_test(NAME test_helper COMMAND test_helper)
+endif()
+
 # Writes the fake machine to a folder; handy for running pcmon-sensors against it by hand.
 add_executable(make_fixture make_fixture.c)
 target_link_libraries(make_fixture PRIVATE pcmon_test_support pcmon_warnings)

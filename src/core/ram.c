@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Adam Hainstock (@adamjeremy-sk)
-// Parses /proc/meminfo into used and total bytes.
+// Turns /proc/meminfo (parsed in swapplan.c) into a PcRam and reads vm.swappiness.
 
 #include "core/ram.h"
 
@@ -8,56 +8,30 @@
 
 #include "core/fsread.h"
 
-// The kibibyte count after "<key>:" in the line, in bytes. FALSE when the line has another key.
-static gboolean line_value(const char *line, const char *key, double *bytes) {
-    size_t len = strlen(key);
-    if (strncmp(line, key, len) != 0 || line[len] != ':') {
-        return FALSE;
-    }
-    const char *p = line + len + 1;
-    while (g_ascii_isspace(*p)) {
-        p++;
-    }
-    if (!g_ascii_isdigit(*p)) {
-        return FALSE;
-    }
-    gint64 kib = 0;
-    while (g_ascii_isdigit(*p)) {
-        kib = kib * 10 + (*p - '0');
-        p++;
-    }
-    *bytes = (double)kib * 1024.0;
-    return TRUE;
+// A meminfo field as a PcOpt: set when the text had it.
+static PcOpt field(const PcMeminfo *info, unsigned bit, uint64_t bytes) {
+    return (info->have & bit) != 0 ? pc_some((double)bytes) : pc_none();
 }
 
 PcRam pc_parse_meminfo(const char *text) {
-    PcRam ram = {FALSE, 0.0, 0.0};
-    if (text == NULL) {
+    PcRam ram = {0};
+    PcMeminfo info = pc_meminfo_parse(text);
+    if ((info.have & PC_MI_MEM_TOTAL) == 0 || info.mem_total == 0) {
         return ram;
     }
-    double total = 0, available = 0, free_mem = 0;
-    gboolean have_available = FALSE, have_free = FALSE;
-    char **lines = g_strsplit(text, "\n", -1);
-    for (char **line = lines; *line != NULL; line++) {
-        double v;
-        if (line_value(*line, "MemTotal", &v)) {
-            total = v;
-        } else if (line_value(*line, "MemAvailable", &v)) {
-            available = v;
-            have_available = TRUE;
-        } else if (line_value(*line, "MemFree", &v)) {
-            free_mem = v;
-            have_free = TRUE;
-        }
+    double avail = 0.0;
+    if (info.have & PC_MI_MEM_AVAILABLE) {
+        avail = (double)info.mem_available;
+    } else if (info.have & PC_MI_MEM_FREE) {
+        avail = (double)info.mem_free;
     }
-    g_strfreev(lines);
-    if (total <= 0.0) {
-        return ram;
-    }
-    double avail = have_available ? available : (have_free ? free_mem : 0.0);
     ram.present = TRUE;
-    ram.total = total;
-    ram.used = total - avail;
+    ram.total = (double)info.mem_total;
+    ram.used = ram.total - avail;
+    ram.available = field(&info, PC_MI_MEM_AVAILABLE, info.mem_available);
+    ram.swap_total = field(&info, PC_MI_SWAP_TOTAL, info.swap_total);
+    ram.swap_free = field(&info, PC_MI_SWAP_FREE, info.swap_free);
+    ram.swap_cached = field(&info, PC_MI_SWAP_CACHED, info.swap_cached);
     return ram;
 }
 
@@ -67,5 +41,42 @@ PcRam pc_read_ram(const char *proc_root) {
     g_free(path);
     PcRam ram = pc_parse_meminfo(text);
     g_free(text);
+
+    path = g_build_filename(proc_root, "sys", "vm", "swappiness", NULL);
+    text = pc_read_text(path);
+    g_free(path);
+    int swappiness;
+    if (pc_swappiness_parse(text, &swappiness)) {
+        ram.swappiness = pc_some(swappiness);
+    }
+    g_free(text);
     return ram;
+}
+
+PcOpt pc_ram_swap_used(const PcRam *ram) {
+    if (!ram->swap_total.set || !ram->swap_free.set) {
+        return pc_none();
+    }
+    return pc_some(MAX(ram->swap_total.value - ram->swap_free.value, 0.0));
+}
+
+// Copies a set, non-negative value into a meminfo field (NaN and huge values are left out).
+static void take(PcMeminfo *info, unsigned bit, uint64_t *out, PcOpt value) {
+    if (value.set && value.value >= 0.0 && value.value < (double)UINT64_MAX) {
+        *out = (uint64_t)value.value;
+        info->have |= bit;
+    }
+}
+
+PcSwapPlan pc_ram_swap_plan(const PcRam *ram) {
+    PcMeminfo info;
+    memset(&info, 0, sizeof info);
+    if (ram->present) {
+        take(&info, PC_MI_MEM_TOTAL, &info.mem_total, pc_some(ram->total));
+    }
+    take(&info, PC_MI_MEM_AVAILABLE, &info.mem_available, ram->available);
+    take(&info, PC_MI_SWAP_TOTAL, &info.swap_total, ram->swap_total);
+    take(&info, PC_MI_SWAP_FREE, &info.swap_free, ram->swap_free);
+    take(&info, PC_MI_SWAP_CACHED, &info.swap_cached, ram->swap_cached);
+    return pc_swap_plan(&info);
 }

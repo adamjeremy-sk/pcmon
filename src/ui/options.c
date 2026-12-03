@@ -100,7 +100,8 @@ void pc_options_ensure_fan(PcOptions *o, const char *fan_id, const char *label) 
     gtk_widget_set_visible(o->fan_group, TRUE);
 }
 
-PcOptions *pc_options_new(PcSettings *settings, PcOptionsChanged changed, gpointer user_data) {
+PcOptions *pc_options_new(PcSettings *settings, GtkWidget *swap_controls, PcOptionsChanged changed,
+                          gpointer user_data) {
     PcOptions *o = g_new0(PcOptions, 1);
     o->settings = settings;
     o->changed = changed;
@@ -167,6 +168,10 @@ PcOptions *pc_options_new(PcSettings *settings, PcOptionsChanged changed, gpoint
     gtk_box_append(GTK_BOX(content), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
     gtk_box_append(GTK_BOX(content), o->shared);
     gtk_box_append(GTK_BOX(content), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+    if (swap_controls != NULL) {
+        gtk_box_append(GTK_BOX(content), swap_controls);
+        gtk_box_append(GTK_BOX(content), gtk_separator_new(GTK_ORIENTATION_HORIZONTAL));
+    }
     gtk_box_append(GTK_BOX(content), o->fan_group);
 
     GtkWidget *popover = gtk_popover_new();

@@ -11,3 +11,5 @@ target_compile_definitions(pcmon_core PRIVATE PCMON_VERSION="${PROJECT_VERSION}"
 
 add_executable(pcmon-sensors sensors_dump.c)
 target_link_libraries(pcmon-sensors PRIVATE pcmon_core pcmon_warnings)
+# Plain C, no GLib: also compiled into pcmon-swap-helper (src/helper).
+target_sources(pcmon_core PRIVATE swapplan.c)

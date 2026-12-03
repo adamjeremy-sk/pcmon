@@ -6,6 +6,8 @@
 
 #include <math.h>
 
+#include "core/ram.h"
+
 static void indent(GString *out, int depth) {
     for (int i = 0; i < depth; i++) {
         g_string_append(out, "  ");
@@ -209,7 +211,17 @@ char *pc_snapshot_to_json(const PcSnapshot *snap) {
     put_fans(out, snap->fans, 1);
     g_string_append(out, ",\n  \"ram\": ");
     if (snap->ram.present) {
-        g_string_append(out, "{\n    \"used\": ");
+        g_string_append(out, "{\n    \"swap_total\": ");
+        put_opt(out, snap->ram.swap_total);
+        g_string_append(out, ",\n    \"swap_used\": ");
+        put_opt(out, pc_ram_swap_used(&snap->ram));
+        g_string_append(out, ",\n    \"swap_cached\": ");
+        put_opt(out, snap->ram.swap_cached);
+        g_string_append(out, ",\n    \"swappiness\": ");
+        put_opt(out, snap->ram.swappiness);
+        g_string_append(out, ",\n    \"available\": ");
+        put_opt(out, snap->ram.available);
+        g_string_append(out, ",\n    \"used\": ");
         put_number(out, snap->ram.used);
         g_string_append(out, ",\n    \"total\": ");
         put_number(out, snap->ram.total);

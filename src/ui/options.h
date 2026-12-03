@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 Adam Hainstock (@adamjeremy-sk)
-// The Options popover: always on top, opacity, the shared-memory line and a name box per fan.
+// The Options popover: always on top, opacity, the shared-memory line, swap controls, fan names.
 
 #pragma once
 
@@ -14,7 +14,10 @@ typedef struct PcOptions PcOptions;
 typedef void (*PcOptionsChanged)(gpointer user_data);
 
 // Builds the controls from settings (which the options keep updating; not owned).
-PcOptions *pc_options_new(PcSettings *settings, PcOptionsChanged changed, gpointer user_data);
+// swap_controls (may be NULL) is placed above the fan names; it works on its own and does not
+// call changed.
+PcOptions *pc_options_new(PcSettings *settings, GtkWidget *swap_controls, PcOptionsChanged changed,
+                          gpointer user_data);
 void pc_options_free(PcOptions *options);
 
 // The "Options" button to place in the window.

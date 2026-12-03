@@ -56,10 +56,16 @@ typedef struct {
     PcOpt load;  // percent
 } PcCpu;
 
+// Memory and swap from /proc/meminfo, in bytes, and vm.swappiness. Unset fields were not found.
 typedef struct {
     gboolean present;
-    double used;  // bytes
-    double total; // bytes
+    double used;       // bytes
+    double total;      // bytes
+    PcOpt available;   // MemAvailable
+    PcOpt swap_total;  // 0 when the machine has no swap
+    PcOpt swap_free;   // unused swap
+    PcOpt swap_cached; // swapped-out pages that RAM also still holds
+    PcOpt swappiness;  // /proc/sys/vm/swappiness, 0..200
 } PcRam;
 
 typedef struct {

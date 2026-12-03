@@ -83,7 +83,13 @@ static const Entry kEntries[] = {
     FILE_("proc/stat", "cpu  100 0 50 800 50 0 0 0 0 0\ncpu0 10 0 5 80 5 0 0 0 0 0\n"),
     FILE_("proc/cpuinfo", "processor\t: 0\nmodel name\t: 12th Gen  Intel(R) Core(TM) i5-12600K\n"),
     FILE_("proc/meminfo", "MemTotal:       32575916 kB\nMemFree:         1000000 kB\n"
-                          "MemAvailable:   20000000 kB\nSwapTotal:       8388604 kB\n"),
+                          "MemAvailable:   20000000 kB\nSwapCached:        51200 kB\n"
+                          "SwapTotal:       8388604 kB\nSwapFree:        7340028 kB\n"),
+    // zram first (as zram-generator sets it up), then a swap file; 1 GiB of the 8 is used
+    FILE_("proc/swaps", "Filename\t\t\t\tType\t\tSize\t\tUsed\t\tPriority\n"
+                        "/dev/zram0         partition\t4194300\t\t524288\t\t100\n"
+                        "/swap.img          file\t\t4194304\t\t524288\t\t-2\n"),
+    FILE_("proc/sys/vm/swappiness", "60\n"),
 };
 
 gboolean pc_fixture_write(const char *root, const char *relative, const char *content) {
