@@ -49,7 +49,7 @@ It copies each file with `install` (mode 755 for the programs, 644 for the rest)
 ## Build and run
 
 ```
-sudo apt install cmake gcc pkg-config libgtk-4-dev libx11-dev clang-format shellcheck
+sudo apt install cmake gcc g++ pkg-config libgtk-4-dev libx11-dev clang-format shellcheck
 cmake -S . -B build -DPCMON_WERROR=ON
 cmake --build build -j
 ./build/src/ui/pcmon
@@ -62,7 +62,7 @@ CMake options:
 - `PCMON_BUILD_UI` (default ON): OFF builds only the sensor library, `pcmon-sensors` and the tests.
 - `PCMON_BUILD_TESTS`, `PCMON_INSTALL`: the tests and the install rules. ON when pcmon is the top-level project, OFF when another project includes it with `add_subdirectory()`.
 
-Besides the unit tests, `ctest` runs two repository checks: `SourceCheck.Repo` (file headers and sizes, `tools/check_sources.sh`) and `Format.Check` (clang-format 18 style, `tools/check_format.sh`; skipped without clang-format).
+Besides the unit tests, `ctest` runs two repository checks: `SourceCheck.Repo` (file headers and sizes, `tools/check_sources.sh`) and `Format.Check` (clang-format 18 style, `tools/check_format.sh`; skipped without clang-format). When CMake finds a C++ compiler (g++), it also runs `cxx_headers`, which compiles every `src/core` header as C++17, as the larger application will include them; without one that test is left out.
 
 CI (`.github/workflows/ci.yml`) builds on Ubuntu 24.04 with `PCMON_WERROR=ON`, runs every test and `shellcheck tools/*.sh`, then repeats the build and tests with GCC's AddressSanitizer and UndefinedBehaviorSanitizer.
 
